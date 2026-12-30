@@ -1,0 +1,33 @@
+-- What there is to touch before reading anything
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../running.crl");
+..@import("./../data/examples.crl");
+
+extend Site {
+    -- All of the card opens the app
+    Widget* game_card = fn(self, int i) {
+        let game := game_of(i); @destruct(&game);
+        let info := app_of(UI_APPS + i); @destruct(&info);
+        let name := text_buf.init(32 as ulong); defer name.deinit();
+        name.push("play_"); name.push(app);
+
+        let start := Row(Icon(.play_arrow)::filled()::color(.white)::width(20)::height(20), Text(button)::weight(600)::color(.white))
+            ::gap(7)::pad(16, 9)::radius(10)::gradient(GRAPE, ROSE, false);
+        Column(
+            asset(name.as_cstr())::fit(.cover)::radius(12)::wide()::aspect(16, 10),
+            Column(title(invite, 25), about(about_it, 14)::min_height(if is_wide() : 88 else 0), Gap(8), start)::gap(6)::pad(10, 4, 10, 10),
+        )::gap(12)::pad(10)::cross(.stretch)::fill(PANEL)::border(Alpha(ROSE, 90), 1)::radius(18)::on_tap(::Site.open_app, self)::value(UI_APPS + i)
+    }
+
+    Widget* play = fn(self) {
+        let cards := Grid(if is_wide() : 3 else 1)::gap(if is_wide() : 18 else 14);
+        for let i : 0..GAMES { cards.add(self.*.game_card(i)); }
+        section(AT_PLAY, ROSE, .top_left, Column(
+            big_title("Don't read about it. Touch it.", GRAPE, ROSE), Gap(10),
+            about("These are apps made with carla-ui, the framework of this page. Nothing here is a video: open one, and it runs.", 17), Gap(30),
+            cards,
+        )::cross(.stretch))
+    }
+}

@@ -1,0 +1,11 @@
+c_strz describe = fn(int status) {
+    switch status {
+        case 200: "ok"
+        case 301, 302: "redirect"
+        case let code where code >= 500: "server error"
+        default: "unknown"
+    }
+}
+
+-- in main
+@for code in (200, 302, 503) { io.println(describe($code)); }

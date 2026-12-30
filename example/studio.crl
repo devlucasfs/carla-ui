@@ -1,0 +1,177 @@
+-- A bigger app: modals, notices, a table, and windows of all kinds. carla build -m example/studio.crl
+..@import("./../include.h.crl");
+
+using Order = |int `id:"number"`, c_strz `id:"who"`, c_strz `id:"city"`, int `id:"price"`, bool `id:"paid"`|;
+const ORDERS := 60;
+
+using Studio = |
+    int `id:"page"`, bool `id:"dark"`, bool `id:"menu"`,
+    bool `id:"adding"`, bool `id:"removing"`, bool `id:"side"`, bool `id:"sheet"`, bool `id:"filter"`, bool `id:"naming"`, bool `id:"commands"`, bool `id:"saving"`,
+    Field `id:"name"`, Field `id:"email"`, Field `id:"city"`, Field `id:"search"`, Field `id:"hour"`,
+    TableState `id:"table"`, Order* `id:"orders"`, bool `id:"only_paid"`,
+    int `id:"view"`, int `id:"stars"`, int `id:"step"`, int `id:"sheets"`, int `id:"slide"`, int `id:"fold"`, int `id:"at"`, int `id:"color"`,
+    bool `id:"src"`, bool `id:"lib"`, int `id:"top"`, bool `id:"unsaved"`, bool `id:"leaves"`, Window* `id:"editor"`
+|;
+
+-- A button that only opens something needs no function
+Widget* opens = fn(c_strz text, bool* what) { Text(text)::weight(600)::color(.primary)::pad(18, 10)::radius(20)::border(.outline, 1)::sets(what, true) }
+
+extend Studio {
+    Studio init = fn() {
+        let orders := alloc(ORDERS * @sizeof(Order) as ulong) as Order*; let names := .[c_strz; 6] { "Ana", "Bruno", "Clara", "Davi", "Elisa", "Fábio" }; let cities := .[c_strz; 4] { "Recife", "Lisbon", "São Paulo", "Tokyo" };
+        for let i : 0..ORDERS { orders[i] = Order { 1000 + i, names[i * 7 % 6], cities[i * 5 % 4], 40 + i * 37 % 260, i % 3 != 0 }; }
+        return 0, false, false, false, false, false, false, false, false, false, false, Field.init(), Field.init("ana@"), Field.init(), Field.init(), Field.init("14:30"),
+            TableState.init(), orders, false, 1, 4, 1, 0, 0, 0, 2, PURPLE, true, false, 150, true, false, nil as Window*;
+    }
+
+    -- ------------------------------------------------------------------- what the buttons do
+    void recolor = fn(self) { @destruct(self); Theme(color, if dark : Mode.dark else Mode.light); }
+    void paint = fn(self, int now) { @destruct(self); self.*.recolor(); }
+    void add = fn(self) { @destruct(self); adding = false; Notify(.success, "The client was added", name.text()); name.clear(); }
+    void remove = fn(self) { Notify(.danger, "The order was removed", "It isn't in the list anymore", "Undo", ::Studio.undo, self); }
+    void undo = fn(self) { Notify(.info, "It is back"); }
+    void rename = fn(self) { @destruct(self); Notify(.success, "The new name", name.text()); }
+    void save = fn(self) { @destruct(self); saving = true; After(1200, ::Studio.saved, self); }
+    void saved = fn(self) { @destruct(self); saving = false; Notify(.success, "Saved"); }
+    void warn = fn(self, int which) { if which == 0 { Notify(.info, "Something new", "There is a version to install"); } if which == 1 { Notify(.success, "Done"); } if which == 2 { Notify(.warning, "Almost full", "There are 200 MB left"); } if which == 3 { Notify(.danger, "No network"); } }
+    void command = fn(self, int which) { @destruct(self); if which < 4 { page = which; } if which == 4 { dark = !dark; self.*.recolor(); } if which == 5 { adding = true; } }
+    void find = fn(self) { @destruct(self); commands = !commands; }
+    void on_row = fn(self, int which) { if which == 0 { Notify(.info, "Copied"); } if which == 2 { self.*.remove(); } }
+
+    -- the order that the title of a column asks for
+    void sort = fn(self, int column) {
+        @destruct(self);
+        let i := 1;
+        while i < ORDERS {
+            let k := i;
+            while k > 0 && self.*.before(orders + k, orders + .(k - 1), column) { let one := orders[k]; orders[k] = orders[k - 1]; orders[k - 1] = one; k--; }
+            i++;
+        }
+    }
+    bool before = fn(self, Order* a, Order* b, int column) {
+        @destruct(self);
+        let left := if column == 3 : a->3.* else if column == 0 : a->0.* else if column == 4 : a->4.* as int else .(if column == 1 : a->1.*[0] else a->2.*[0]) as int;
+        let right := if column == 3 : b->3.* else if column == 0 : b->0.* else if column == 4 : b->4.* as int else .(if column == 1 : b->1.*[0] else b->2.*[0]) as int;
+        if table.is_down() : left > right else left < right
+    }
+
+    -- ------------------------------------------------------------------- the pages
+    Widget* cell = fn(self, int row, int column) {
+        @destruct(self);
+        let order := orders + row;
+        switch column {
+            case 0: Textf("#%", order->0.*)::color(.faint)
+            case 1: Row(Avatar(order->1.*, 26), Text(order->1.*)::one_line())::gap(10)
+            case 2: Text(order->2.*)::one_line()
+            case 3: Textf("$ %", order->3.*)::weight(600)
+            default: if order->4.* : Badge("paid", .green) else Badge("open", .orange)
+        }
+    }
+    Widget* overview = fn(self) {
+        @destruct(self);
+        let sales := .[int; 9] { 12, 19, 14, 27, 24, 38, 33, 46, 52 }; let parts := .[int; 4] { 42, 27, 19, 12 };
+        let stats := Grid(if ScreenSize() == .phone : 2 else 4,
+            Card(Stat("Sales", "$ 12 480", "+18% this month", .success)), Card(Stat("Orders", "328", "+4%", .success)), Card(Stat("Returns", "12", "+3 since Monday", .danger)), Card(Stat("Visits", "9 204", "as before", .info)))::gap(12);
+        let left := Card(Column(Row(Text("Sales")::style(.title), Spacer(), Segmented(&view, "Day", "Week", "Month")), LineChart(&sales as int*, 9)::height(190))::gap(12)::cross(.stretch));
+        let right := Card(Column(Text("Where they are")::style(.title), DonutChart(&parts as int*, 4)::height(150)::wide(), Legend("Recife", "Lisbon", "São Paulo", "Tokyo"))::gap(12)::cross(.stretch));
+        Scroll(Column(
+            Banner(.warning, "Two orders are waiting for an answer since yesterday."),
+            stats,
+            if ScreenSize() == .phone : Column(left, right)::gap(12)::cross(.stretch) else Row(left.flex(2), right.flex(1))::gap(12)::cross(.start),
+            Card(Column(Text("Today")::style(.title), Timeline(Moment(.success, "Order 1042 was paid", "10 minutes ago"), Moment(.info, "Clara wrote to you", "an hour ago"), Moment(.danger, "A payment failed", "this morning")))::gap(12)),
+        )::gap(12)::pad(20)::cross(.stretch))
+    }
+    Widget* clients = fn(self) {
+        @destruct(self);
+        let tools := Row(
+            SearchField(&search, "Look for an order")::flex(1),
+            Popover(Row(Icon(.filter)::width(16)::height(16), Text("Filter"))::gap(8)::pad(14, 9)::radius(20)::border(.outline, 1)::sets(&filter, true), &filter, .bottom_right,
+                Column(Text("Only the ones")::style(.label), Checkbox("that are paid", &only_paid), Labeled("After", TimePicker(&hour)))::gap(10)),
+            Text("New client")::weight(600)::color(.on_primary)::pad(18, 10)::fill(.primary)::radius(20)::sets(&adding, true),
+        )::gap(10);
+        Column(
+            Breadcrumb(&at, "Shop", "2026", "Orders"), tools,
+            Card(Table(&table, ORDERS, ::Studio.cell, self, Col("Order"), Col("Client", 2), Col("City", 2), Col("Price", 1, .end), Col("State", 1, .center))::on_change(::Studio.sort, self)::tall())::pad(4)::menu(::Studio.on_row, self, "Copy", "-", "Remove")::flex(1),
+            Row(Text("The other button of the mouse has a menu.")::style(.caption), Spacer(), Pagination(&sheets, 12)),
+        )::gap(14)::pad(20)::cross(.stretch)::tall()
+    }
+    Widget* over = fn(self) {
+        @destruct(self);
+        Scroll(Column(
+            Text("Over the window")::style(.title),
+            Wrap(opens("Modal", &adding), opens("Question", &removing), opens("Prompt", &naming), opens("Drawer", &side), opens("Sheet", &sheet), opens("Commands", &commands), Button("Busy", ::Studio.save, self)::look(.tonal)),
+            Text("Notices")::style(.title),
+            Wrap(Button("Info", ::Studio.warn, self)::value(0)::look(.outlined), Button("Success", ::Studio.warn, self)::value(1)::look(.outlined), Button("Warning", ::Studio.warn, self)::value(2)::look(.outlined), Button("Danger", ::Studio.warn, self)::value(3)::look(.outlined)),
+            Banner(.info, "A banner stays in the page."), Banner(.success, "Everything was sent."), Banner(.danger, "The card was refused."),
+            Text("Windows")::style(.title),
+            Wrap(Button("Another window", ::Studio.open, self)::value(0)::look(.tonal), Button("Dialog", ::Studio.open, self)::value(1)::look(.tonal), Button("Tool", ::Studio.open, self)::value(2)::look(.tonal), Button("Frameless", ::Studio.open, self)::value(3)::look(.tonal)),
+        )::gap(14)::pad(20)::cross(.stretch))
+    }
+    Widget* controls = fn(self) {
+        @destruct(self);
+        let left := Column(
+            Card(Column(Stepper(&step, "Cart", "Address", "Payment"), Segmented(&view, "Day", "Week", "Month"), Rating(&stars, 5), ColorPicker(&color)::on_change(::Studio.paint, self))::gap(16)::cross(.stretch)),
+            Accordion(&fold, Fold("How long does it take?", Text("Two days, in most of the cities.")::color(.faint)), Fold("Can I give it back?", Text("In 30 days, with no questions.")::color(.faint)), Fold("Who pays?", Text("We do.")::color(.faint))),
+            Card(Column(Labeled("Email", TextField(&email, "you@example.com"), if !ui_finds(email.text(), ".") : "This isn't an email yet" else ""), Labeled("City", Suggest(&city, "Start to write", "Recife", "Lisbon", "São Paulo", "Tokyo")))::gap(12)::cross(.stretch)),
+        )::gap(12)::cross(.stretch);
+        let right := Column(
+            Card(Carousel(&slide, Box(Text("Violet")::color(.white)::style(.headline))::place(.center)::gradient(.purple, .pink)::radius(12)::wide()::height(130), Box(Text("Sea")::color(.white)::style(.headline))::place(.center)::gradient(.teal, .blue)::radius(12)::wide()::height(130))),
+            Card(Row(Ring(72), Column(Skeleton()::width(160), Skeleton()::width(120), Skeleton()::width(90))::gap(8), Kbd("Ctrl"), Kbd("K"))::gap(14)),
+            Card(Column(Branch(.folder, "src", &src, Leaf(.code, "main.crl"), Branch(.folder, "lib", &lib, Leaf(.file, "ui.cpp"), Leaf(.file, "ui.js"))), Leaf(.file, "README.md"))::cross(.stretch)),
+            Card(Column(Text("Italic")::italic(), Text("Underlined")::underline(), Text("Gone")::strike(), Text("let x := 1;")::style(.code), Text("A line that is too long for the room that it has ends in three points, and not in another line")::one_line(), Link("The page of Carla", "https://carla-lang.vercel.app"))::gap(6)::cross(.stretch)),
+        )::gap(12)::cross(.stretch);
+        Scroll(Box(if ScreenSize() == .phone : Column(left, right)::gap(12)::cross(.stretch) else Row(left.flex(1), right.flex(1))::gap(12)::cross(.start))::pad(20)::wide())
+    }
+
+    -- ------------------------------------------------------------------- other windows
+    void open = fn(self, int kind) {
+        @destruct(self);
+        if kind == 0 { let one := OpenWindow("Another window", 460, 320, ::Studio.small, self); one.min_size(260, 180); }
+        if kind == 1 { _ = OpenWindow("About", 340, 200, ::Studio.small, self, .dialog); }
+        if kind == 2 { _ = OpenWindow("Tools", 220, 300, ::Studio.small, self, .tool); }
+        if kind == 3 { editor = OpenWindow("Editor", 560, 380, ::Studio.edit, self, .frameless); unsaved = true; editor.min_size(320, 220); editor.on_close(::Studio.leaving, self); }
+    }
+    Widget* small = fn(self) { @destruct(self); Center(Column(Icon(.maximize)::color(.primary)::width(30)::height(30), Text("Pull my sides")::style(.title), Textf("% x %", WindowWidth(), WindowHeight())::color(.faint))::gap(8)::cross(.center)) }
+    void leaving = fn(self) { @destruct(self); if unsaved { leaves = true; } else { editor.close(); } }
+    void leave = fn(self) { @destruct(self); editor.close(); }
+    Widget* edit = fn(self) {
+        @destruct(self);
+        Column(
+            TitleBar("A window that draws its own bar"),
+            MenuBar(Menu("File", ::Studio.on_row, self, "Copy", "-", "Remove"), Menu("Help", ::Studio.on_row, self, "About")),
+            Expanded(SplitDown(&top, TextArea(&name, "Write here")::tall(), Text("The line over this one can be moved.")::color(.faint)::pad(14))),
+            StatusBar(Text("UTF-8")::style(.caption), Spacer(), Text("Line 1")::style(.caption)),
+            Confirm(&leaves, .danger, "Close it?", "What you wrote is lost.", "Close", ::Studio.leave, self),
+        )::cross(.stretch)
+    }
+
+    -- ------------------------------------------------------------------- the window
+    Widget* build = fn(self) {
+        @destruct(self);
+        let phone := ScreenSize() == .phone; let title := if page == 0 : "Overview" else if page == 1 : "Orders" else if page == 2 : "Over the rest" else "Controls";
+        let body := if page == 0 : self.*.overview() else if page == 1 : self.*.clients() else if page == 2 : self.*.over() else self.*.controls();
+        let head := Row(Text(title)::style(.title), Spacer(), Row(Icon(.search)::width(15)::height(15), If(!phone, Row(Kbd("Ctrl"), Kbd("K"))::gap(3)))::gap(8)::pad(10, 6)::radius(18)::border(.outline, 1)::sets(&commands, true), Switch("Dark", &dark)::on_change(::Studio.paint, self))::gap(14)::pad(20, 0)::height(58)::wide();
+        let main_ := Column(head, Divider(), Box(body)::key(page + 1)::enter(.fade)::flex(1), If(phone, NavBar(&page, Nav(.chart, "Overview"), Nav(.list, "Orders"), Nav(.bell, "Over"), Nav(.settings, "Controls"))))::cross(.stretch)::tall();
+        Row(
+            If(!phone, NavRail(&page, Nav(.chart, "Overview"), Nav(.list, "Orders"), Nav(.bell, "Over the rest"), Nav(.settings, "Controls"))), main_.flex(1),
+
+            Modal(&adding, "New client", Column(Labeled("Name", TextField(&name, "Who is it?")::focus()), Labeled("City", Suggest(&city, "Start to write", "Recife", "Lisbon", "São Paulo", "Tokyo")))::gap(14)::cross(.stretch), Button("Add", ::Studio.add, self)::icon(.check)),
+            Confirm(&removing, .danger, "Remove the order?", "The client gets a message, and the money goes back.", "Remove", ::Studio.remove, self),
+            Prompt(&naming, "Another name", &name, "The new name", "Change", ::Studio.rename, self),
+            Drawer(&side, .right, Column(Text("Details")::style(.title), ListTile(.person, "Ana", "Client since 2024"), ListTile(.mail, "ana@example.com", ""), ListTile(.pin, "Recife", "Brazil"))::gap(8)::pad(20)::width(300)::cross(.stretch)),
+            Sheet(&sheet, Column(Text("Send to")::style(.title), ListTile(.mail, "Email", ""), ListTile(.link, "Copy the link", ""), ListTile(.download, "Save in the disk", ""))::cross(.stretch)),
+            Palette(&commands, &search, ::Studio.command, self, "Go to the overview", "Go to the orders", "Go to what is over the rest", "Go to the controls", "Change light and dark", "New client"),
+            Busy(saving, "Saving"),
+        )::cross(.stretch)::tall()::wide()
+    }
+}
+
+@_start
+int main = fn() {
+    let studio := Studio.init(); let own := &studio;
+    own.*.recolor();
+    let window := OpenWindow("Studio", 1080, 720, ::Studio.build, own);
+    window.shortcut("Ctrl+K", ::Studio.find, own);
+    RunWindows();
+    0
+}

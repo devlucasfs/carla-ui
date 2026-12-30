@@ -1,0 +1,75 @@
+-- A wall where each square is a widget, and all of them change in each frame. It says how long that takes in this machine
+..@import("./../../../include.h.crl");
+..@import("clock");
+
+const WIDTH  := 700;
+const HEIGHT := 400;
+const PERIOD := 48;                     -- how many steps a wave has
+
+using Wall = |
+    int   `id:"size"`,                  -- which one of the sizes
+    int   `id:"step"`,
+    int   `id:"touched"`,               -- the square that the waves come from, or -1 for the middle
+    bool  `id:"stopped"`,
+    clock `id:"since"`, int `id:"frames"`, int `id:"spent"`,           -- since the last time that the numbers changed
+    int   `id:"fps"`, int `id:"cost"`                                  -- `cost` is of one frame, in microseconds
+|;
+
+int columns_of = fn(int size) { switch size { case 0: 29 case 1: 59 case 2: 93 default: 132 } }
+int far_from   = fn(int a, int b) { if a > b : a - b else b - a }
+
+extend Wall {
+    void frame = fn(self) {
+        @destruct(self);
+        if stopped : return;
+        step++; frames++; spent += BuildTime();
+        let time := since.elapsed_ms() as int;
+        if time > 400 { fps = frames * 1000 / time; cost = spent / frames; frames = 0; spent = 0; since = clock.now(); }
+        After(1, ::Wall.frame, self);
+    }
+    void touch = fn(self, int square) { @destruct(self); touched = square; }
+    void stop  = fn(self) { @destruct(self); stopped = !stopped; if !stopped { frames = 0; spent = 0; since = clock.now(); self.*.frame(); } }
+    void other = fn(self, int now) { @destruct(self); touched = -1; }
+
+    Widget* squares = fn(self, int columns, int rows, int side) {
+        @destruct(self);
+        let center_x := if touched < 0 : columns / 2 else touched % columns;
+        let center_y := if touched < 0 : rows / 2 else touched / columns;
+        let all := Grid(columns)::gap(0)::width(columns * side);
+        for let i : 0..columns * rows {
+            let x := far_from(i % columns, center_x); let y := far_from(i / columns, center_y);
+            let far := if x > y : x + y / 2 else y + x / 2;                         -- almost a circle
+            let wave := .(far * 1000 / columns * 2 / 10 - step + PERIOD * 1000) % PERIOD;
+            let light := if wave < PERIOD / 2 : wave else PERIOD - wave;
+            all.add(Box(nil as Widget*)::height(side)::radius(side / 3)::fill(ui_mix(0xFF1A0F22, if light > 16 : 0xFFFF8AB4 else 0xFFFF4081, light * 4))::on_tap(::Wall.touch, self)::value(i));
+        }
+        all
+    }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        let columns := columns_of(size); let side := WIDTH / columns; let rows := HEIGHT / side;
+        Column(
+            Row(Segmented(&size, "500", "2 000", "5 000", "10 000")::on_change(::Wall.other, self), Text("widgets")::color(.faint), Spacer(),
+                Button(if stopped : "Go on" else "Stop", ::Wall.stop, self)::look(.tonal))::gap(12)::wide(),
+            Center(self.*.squares(columns, rows, side))::height(HEIGHT + 6),
+            Row(
+                Stat("Squares", io_number(columns * rows)), Stat("To make and compare them all", io_ms(cost)), Stat("Frames in a second", io_number(fps)),
+            )::gap(40),
+            Text("Each square is a widget, made again in each frame. Touch one.")::style(.caption),
+        )::gap(14)::pad(20)::cross(.stretch)
+    }
+}
+
+-- 9880 is "9 880", and 3412 microseconds is "3.4 ms"
+c_strz io_number = fn(int n) { let to := text_buf.init(16 as ulong); defer to.deinit(); if n >= 1000 { to.push(n / 1000); to.push(" "); let rest := n % 1000; if rest < 100 { to.push("0"); } if rest < 10 { to.push("0"); } to.push(rest); } else { to.push(n); } ui_keep(to.as_cstr()) }
+c_strz io_ms = fn(int us) { let to := text_buf.init(16 as ulong); defer to.deinit(); to.push(us / 1000); to.push("."); to.push(us % 1000 / 100); to.push(" ms"); ui_keep(to.as_cstr()) }
+
+@_start
+int main = fn() {
+    let wall := Wall { 1, 0, -1, false, clock.now(), 0, 0, 0, 0 };
+    Theme(.pink, .dark);
+    After(1, ::Wall.frame, &wall);
+    RunApp("Ten thousand widgets", 740, 620, ::Wall.build, &wall);
+    0
+}

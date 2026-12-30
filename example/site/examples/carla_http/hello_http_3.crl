@@ -1,0 +1,25 @@
+..@import("./libs/carla-http.h.crl");
+const io := @import("stdio");
+
+void home = fn(http_req req, http_wri res) {
+    res.textf("Hello over %!\n", req.version());
+}
+
+-- /hello/ana?times=2
+void hello = fn(http_req req, http_wri res) {
+    for let i : 0..req.query_int("times", 1) { res.textf("Hello, %!\n", req.param("name")); }
+}
+
+@_start
+int main = fn() {
+    -- HTTP/3, HTTP/2 and HTTP/1.1 in the same port, with a certificate made now
+    if var server, err := http_server.init_dev(8443, false); err != nil {
+        io.printf("%\n", err as c_strz);
+        return 1;
+    }
+    server.add_service(GET, "/", ::home);
+    server.add_service(GET, "/hello/:name", ::hello);
+    server.add_folder("/static", "./public");
+    server.run();
+    0
+}

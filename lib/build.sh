@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the bridge: a C++ compiler and Qt 6 (qt6-base), and qt6-webengine for the WebView. The result goes to lib-binaries, and to libs for the example.
+# Builds the bridge: a C++ compiler and Qt 6 (qt6-base, with its Network), and qt6-webengine for the WebView. The result goes to lib-binaries, and to libs for the example.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=libcarla-ui-$(uname -m)-linux.so
 mkdir -p lib-binaries libs
-g++ -std=c++20 -O2 -Wall -Wextra -fPIC -shared -fvisibility-inlines-hidden $(pkg-config --cflags Qt6Widgets) lib/ui.cpp -o "lib-binaries/$name" $(pkg-config --libs Qt6Widgets)
+g++ -std=c++20 -O2 -Wall -Wextra -fPIC -shared -fvisibility-inlines-hidden $(pkg-config --cflags Qt6Widgets Qt6Network) lib/ui.cpp -o "lib-binaries/$name" $(pkg-config --libs Qt6Widgets Qt6Network)
 strip --strip-unneeded "lib-binaries/$name"
 install -m 755 "lib-binaries/$name" libs/libcarla-ui.so
 if pkg-config --exists Qt6WebEngineWidgets; then

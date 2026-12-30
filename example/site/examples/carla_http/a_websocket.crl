@@ -1,0 +1,25 @@
+..@import("./libs/carla-http.h.crl");
+..@import("strings");
+const io := @import("stdio");
+
+-- Each connection has its own copy of the tuple
+using Chat = |int `id:"count"`|;
+
+extend Chat {
+    void on_open = fn(self, ws_conn conn) { conn.send("welcome"::to_string()); }
+
+    void on_message = fn(self, ws_conn conn, ws_msg msg) {
+        @destruct(self); @destruct(msg);
+        count += 1;
+        let line := io.sprintf("#%: %", count, text);
+        conn.broadcast(line.to_string());               -- to everybody that is in the room
+        line.deinit();
+    }
+
+    void on_close = fn(self, ws_conn conn, int code) { }
+}
+websocket[Chat]
+
+-- in main
+let chat := .(Chat { 0 });
+server.add_websocket("/chat", chat.websocket());

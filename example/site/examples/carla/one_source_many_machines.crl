@@ -1,0 +1,9 @@
+c_strz platform = fn() {
+    constexpr(runa: os == Linux) { return "a penguin"; }
+    constexpr(runa: os == Darwin) { return "an apple"; }
+    constexpr(runa: os == NO_OS) { return "bare metal"; }
+    "something else"
+}
+
+-- in main
+io.printf("running on %\n", platform());

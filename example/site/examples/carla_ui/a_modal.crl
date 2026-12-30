@@ -1,0 +1,29 @@
+..@import("./libs/carla-ui.h.crl");
+
+using Files = |bool `id:"asking"`|;
+
+extend Files {
+    void remove = fn(self) { Notify(.danger, "The folder is gone", "", "Undo", ::Files.undo, self); }
+    void undo   = fn(self) { Notify(.info, "It is back"); }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        Column(
+            Text("Files")::style(.headline),
+            ListTile(.folder, "Photos", "1 204 files", Icon(.trash)::color(.danger)),
+            ListTile(.folder, "Music", "87 files"),
+            Text("Remove Photos")::color(.danger)::pad(14, 10)::sets(&asking, true),
+
+            -- it goes in any place: it is there while `asking` is true
+            Confirm(&asking, .danger, "Remove Photos?", "The 1 204 files go with it.", "Remove", ::Files.remove, self),
+        )::gap(8)::pad(24)::cross(.stretch)
+    }
+}
+
+@_start
+int main = fn() {
+    let files := Files { true };
+    Theme(.orange, .dark);
+    RunApp("Files", 460, 340, ::Files.build, &files);
+    0
+}

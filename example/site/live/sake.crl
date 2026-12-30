@@ -1,0 +1,31 @@
+-- The examples of Sake
+..@import("./../../../include.h.crl");
+..@import("text");
+..@import("./../toys/state.crl");
+..@import("./edit.crl");
+
+@for |name, number| in (|RUNNER, 21|, |MISSING, 22|, |OVERRIDE, 23|) { our const $name := $number; }      -- as in data/examples.crl
+
+c_strz level_of = fn(int i) { switch i { case 0: "-Os" case 1: "-O2" default: "-O0 -g" } }
+
+void write_sake = fn(SakeToys* toys, int which, string code, text_buf* to) {
+    @destruct(toys);
+    let new := text_buf.init(128 as ulong); defer new.deinit();
+    if which != OVERRIDE { to.*.push(code); return; }
+    new.push("-mmcu=atmega328p "); new.push(level_of(level)); new.push(" -o {elf} {file}`\n"); if makes_hex { new.push("        `avr-objcopy -O ihex -R .eeprom {elf} {hex}`\n"); }
+    replace_in(code, "-mmcu=atmega328p -Os -o {elf} {file}`\n        `avr-objcopy -O ihex -R .eeprom {elf} {hex}`\n", new.as_cstr(), to);
+}
+
+void print_sake = fn(SakeToys* toys, int which, text_buf* to) {
+    @destruct(toys);
+    switch which {
+        case RUNNER: { to.*.push("LOG: Hello, "); push_safe(to, who.text(), true, 30); to.*.push("!\nfrom the shell: "); push_safe(to, who.text(), true, 30); }
+        case MISSING: if !has_ld { to.*.push("ld is not installed."); } else if !has_tool { to.*.push("a-tool-that-is-missing is not installed."); }
+        default: { }
+    }
+}
+
+c_strz lit_sake = fn(SakeToys* toys, int which) {
+    @destruct(toys);
+    switch which { case RUNNER: "log \"Hello" case MISSING: if !has_ld : "ld => package" else if !has_tool : "\"a-tool-that" else "`ld {object}" default: "avr-gcc" }
+}

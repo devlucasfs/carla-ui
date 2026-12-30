@@ -1,0 +1,10 @@
+architecture x86_64
+
+x86_64::linux {
+    dependencies {}
+
+    runner greet {
+        log "Hello, {who}!"
+        `echo "from the shell: {who}"`
+    }
+}

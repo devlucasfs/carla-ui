@@ -1,0 +1,28 @@
+..@import("./libs/carla-ui.h.crl");
+
+using Form = |Field `id:"name"`, Field `id:"day"`, bool `id:"news"`, int `id:"plan"`|;
+
+extend Form {
+    void send = fn(self) { Notify(.success, "Welcome!", "Your account is ready."); }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        let missing := if name.is_empty() : "Tell us your name" else "";
+        Column(
+            Text("New account")::style(.headline),
+            Labeled("Name", TextField(&name, "Ana Souza"), missing),
+            Labeled("Birthday", DatePicker(&day)),
+            Labeled("Plan", Segmented(&plan, "Free", "Team", "Company")),
+            Switch("Send me the news", &news),
+            Button("Create", ::Form.send, self)::icon(.check)::disabled(name.is_empty()),
+        )::gap(16)::pad(24)::cross(.stretch)
+    }
+}
+
+@_start
+int main = fn() {
+    let form := Form { Field.init("Ana Souza"), Field.init("2001-04-18"), true, 1 };
+    Theme(.pink, .dark);
+    RunApp("New account", 420, 470, ::Form.build, &form);
+    0
+}

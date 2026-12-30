@@ -1,0 +1,118 @@
+-- The numbers of the benchmarks, from the README of Carla and of carla-http
+..@import("./../../../include.h.crl");
+
+-- The languages, in the order of the times
+@for |name, number| in (|IN_CARLA, 0|, |IN_GO, 1|, |IN_RUST, 2|, |IN_ZIG, 3|) { our const $name := $number; }
+our const LANGUAGES := 4;
+
+c_strz language_name = fn(int language) {
+    switch language {
+        case IN_CARLA: "Carla"
+        case IN_GO:    "Go"
+        case IN_RUST:  "Rust"
+        default:       "Zig"
+    }
+}
+
+-- How fast each one is next to Carla, that is 100: the geometric mean of all the programs
+int average_speed = fn(int language) {
+    switch language {
+        case IN_CARLA: 100
+        case IN_GO:    80
+        case IN_RUST:  96
+        default:       94
+    }
+}
+
+-- Milliseconds of each program, the median of 10 runs
+using Times = |int `id:"carla"`, int `id:"go"`, int `id:"rust"`, int `id:"zig"`|;
+
+Times times_of = fn(int program) {
+    switch program {
+        case 0:  Times {  65, 260,  65, 257 }      -- sum
+        case 1:  Times { 110, 269, 110, 160 }      -- ackermann
+        case 2:  Times { 216, 496, 274, 214 }      -- collatz
+        case 3:  Times { 301, 461, 284, 285 }      -- fib
+        case 4:  Times {  64,  95,  84,  65 }      -- floyd
+        case 5:  Times {  38,  56,  48,  38 }      -- matmul
+        case 6:  Times { 396, 575, 416, 419 }      -- life
+        case 7:  Times { 153, 216, 157, 157 }      -- insertion
+        case 8:  Times { 664, 897, 819, 954 }      -- tak
+        case 9:  Times { 183, 228, 176, 179 }      -- strsearch
+        case 10: Times { 471, 585, 591, 470 }      -- bsearch
+        case 11: Times { 384, 424, 428, 399 }      -- heapsort
+        case 12: Times { 177, 188, 175, 168 }      -- nqueens
+        case 13: Times { 315, 333, 323, 305 }      -- quicksort
+        case 14: Times { 434, 456, 430, 440 }      -- hashtable
+        case 15: Times { 211, 219, 194, 224 }      -- knapsack
+        case 16: Times { 581, 590, 564, 579 }      -- chase
+        case 17: Times { 390, 395, 416, 383 }      -- lcs
+        case 18: Times {  85,  86,  78,  57 }      -- nbody
+        case 19: Times { 111, 112, 111, 110 }      -- spectral
+        case 20: Times { 414, 417, 415, 414 }      -- primes
+        case 21: Times { 300, 302, 299, 299 }      -- fnv
+        case 22: Times { 165, 166, 166, 165 }      -- gcd
+        case 23: Times { 402, 404, 401, 405 }      -- crc32
+        case 24: Times { 135, 134, 138, 138 }      -- mandelbrot
+        case 25: Times { 460, 469, 465, 461 }      -- sieve
+        default: Times {  70,  68,  69,  69 }      -- modpow
+    }
+}
+
+-- The same programs, for a Dropdown: the first line is the average of all of them
+Widget* program_menu = fn(int* chosen) {
+    Dropdown(chosen,
+        "Average of 27 programs",
+        "sum", "ackermann", "collatz", "fib", "floyd", "matmul", "life",
+        "insertion", "tak", "strsearch", "bsearch", "heapsort", "nqueens", "quicksort",
+        "hashtable", "knapsack", "chase", "lcs", "nbody", "spectral", "primes",
+        "fnv", "gcd", "crc32", "mandelbrot", "sieve", "modpow",
+    )::width(260)
+}
+
+-- Requests in each second, and the memory in tenths of a MB
+using Server = |c_strz `id:"language"`, c_strz `id:"library"`, int `id:"requests"`, int `id:"memory"`|;
+
+-- The protocols, and how each one was measured
+using Protocol = |c_strz `id:"load"`, int `id:"first_server"`, int `id:"servers"`|;
+
+Protocol protocol_of = fn(int i) {
+    switch i {
+        case 0: Protocol {
+            "512 connections, one request at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.",
+            0, 5,
+        }
+        case 1: Protocol {
+            "24 connections, 64 requests at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.",
+            5, 5,
+        }
+        default: Protocol {
+            "24 connections, 16 requests at a time in each. Node has no HTTP/3 server. axum has none of its own: here quinn receives the requests.",
+            10, 4,
+        }
+    }
+}
+
+Server server_of = fn(int i) {
+    switch i {
+        -- HTTP/1.1
+        case 0: Server { "Rust", "axum", 309695, 111 }
+        case 1: Server { "Carla", "carla-http", 287693, 136 }
+        case 2: Server { "Go", "net/http", 168372, 307 }
+        case 3: Server { "Bun", "Bun.serve, 6 processes", 232081, 1069 }
+        case 4: Server { "Node", "node:http, 6 processes", 145411, 2520 }
+
+        -- HTTP/2 + TLS
+        case 5: Server { "Rust", "axum", 700198, 103 }
+        case 6: Server { "Carla", "carla-http", 615445, 144 }
+        case 7: Server { "Go", "net/http", 119773, 444 }
+        case 8: Server { "Bun", "node:http2, 6 processes", 84930, 2527 }
+        case 9: Server { "Node", "node:http2, 6 processes", 147227, 7861 }
+
+        -- HTTP/3
+        case 10: Server { "Rust", "axum + quinn", 194588, 106 }
+        case 11: Server { "Carla", "carla-http", 179281, 129 }
+        case 12: Server { "Go", "quic-go", 109948, 281 }
+        default: Server { "Bun", "Bun.serve, 6 processes", 247806, 1248 }
+    }
+}

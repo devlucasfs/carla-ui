@@ -1,0 +1,6 @@
+@upload
+file: "/home/ana/Documents/photo.jpg"
+name: basename(ref(file))
+type: upper(extname(ref(file)))
+image: contains([ "JPG", "PNG" ], ref(type))
+label: format("{} is a {}", ref(name), ref(type))

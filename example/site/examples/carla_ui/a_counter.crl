@@ -1,0 +1,26 @@
+..@import("./libs/carla-ui.h.crl");
+
+using Counter = |int `id:"count"`|;
+
+extend Counter {
+    void add = fn(self, int n) { @destruct(self); count += n; }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        Center(Column(
+            Textf("%", count)::style(.display),
+            Row(
+                Button("-1", ::Counter.add, self)::value(-1)::look(.tonal),
+                Button("+1", ::Counter.add, self)::value(1),
+            )::gap(10),
+        )::gap(16)::cross(.center))
+    }
+}
+
+@_start
+int main = fn() {
+    let counter := Counter { 0 };
+    Theme(.purple, .dark);
+    RunApp("Counter", 420, 260, ::Counter.build, &counter);
+    0
+}

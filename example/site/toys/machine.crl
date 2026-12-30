@@ -1,0 +1,21 @@
+-- The same source for other machines: the blocks of the others go away
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./frame.crl");
+
+extend Site {
+    void machine_changed = fn(self, int now) { self.*.repaint(MACHINE); }
+
+    Widget* machine_toy = fn(self) {
+        @destruct(self); @destruct(&toys);
+        let all := Wrap()::gap(10);
+        @for |which, name, icon| in (|ON_LINUX, "Linux", .terminal|, |ON_MAC, "macOS", .laptop_mac|, |ON_BOARD, "A board, with no system", .memory|, |ON_WINDOWS, "Windows", .desktop_windows|) {
+            all.add(toy_choice(
+                Row(Icon($icon)::color(if machine == $which : ROSE else MUTED)::width(20)::height(20), Text($name)::weight(600)::color(if machine == $which : WHITE else MUTED))::gap(9),
+                machine == $which, ROSE)::picks(&machine, $which)::on_change(::Site.machine_changed, self));
+        }
+        toy_frame("What is for another machine never gets to the compiler.", "Choose where it goes", ROSE, all)
+    }
+}

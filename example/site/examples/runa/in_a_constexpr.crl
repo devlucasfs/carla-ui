@@ -1,0 +1,8 @@
+c_strz platform = fn() {
+    constexpr(runa: os == Linux and arch == x86_64) { return "Linux on a PC"; }
+    constexpr(runa: os == Darwin) { return "a Mac"; }
+    "something else"
+}
+
+-- in main
+io.println(platform());

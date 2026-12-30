@@ -1,0 +1,43 @@
+-- The fonts and the icons of Google. carla build -m example/fonts.crl
+..@import("./../include.h.crl");
+
+using Fonts = |int `id:"set"`, int `id:"face"`, bool `id:"full"`, bool `id:"dark"`, Field `id:"search"`|;
+
+Widget* big = fn(IconName name, bool full) { let one := Icon(name)::width(32)::height(32); if full : one.filled() else one }
+
+extend Fonts {
+    void shape = fn(self, int which) { @destruct(self); Icons(if which == 0 : IconSet.lines else if which == 1 : IconSet.outlined else if which == 2 : IconSet.rounded else IconSet.sharp); }
+    void write = fn(self, int which) { if which == 0 { AppFont(""); } if which == 1 { AppFont(.inter); } if which == 2 { AppFont(.poppins); } if which == 3 { AppFont(.jetbrains_mono); } }
+    void recolor = fn(self) { @destruct(self); Theme(.blue, if dark : Mode.dark else Mode.light); }
+    Widget* sample = fn(self, Widget* text, c_strz name) { Column(text.size(26), Text(name)::style(.caption))::gap(2) }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        let icons := Grid(if ScreenSize() == .phone : 6 else 12)::gap(10);
+        @for name in (rocket_launch, home, search, favorite, pets, coffee, sports_esports, skateboarding, emoji_objects, cruelty_free, flight_takeoff, sailing, palette, music_note, headphones, movie,
+            restaurant, local_pizza, forest, water_drop, bolt, savings, shopping_bag, qr_code, fingerprint, biotech, robot_2, code, terminal, database, cloud, star, _10k, repeat_, switch_, star_full) {
+            icons.add(big(IconName.$name, full));
+        }
+        Scroll(Column(
+            Row(Text("Google Fonts")::font(.lobster)::size(34)::color(.primary), Spacer(), Switch("Dark", &dark)::on_change(::Fonts.recolor, self)),
+            Card(Column(
+                Row(Text("Icons")::style(.title), Spacer(), Checkbox("Full", &full), Segmented(&set, "Lines", "Outlined", "Rounded", "Sharp")::on_change(::Fonts.shape, self))::gap(14),
+                icons,
+                Row(Button("Launch", ::Fonts.recolor, self)::icon(.rocket_launch), Button("Remove", ::Fonts.recolor, self)::look(.danger)::icon(.delete_forever), IconButton(.thumb_up, ::Fonts.recolor, self)::tip("I like it"), Icon("celebration")::color(.pink))::gap(10),
+            )::gap(16)::cross(.stretch)),
+            Card(Column(
+                Row(Text("The font of the app")::style(.title), Spacer(), Segmented(&face, "System", "Inter", "Poppins", "JetBrains Mono")::on_change(::Fonts.write, self)),
+                TextField(&search, "A field has it too"),
+                Wrap(self.*.sample(Text("Playfair Display")::font(.playfair_display)::bold(), "a serif"), self.*.sample(Text("Bebas Neue")::font(.bebas_neue), "for titles"), self.*.sample(Text("Dancing Script")::font(.dancing_script), "by hand"), self.*.sample(Text("Rubik Mono One")::font("Rubik Mono One"), "any name of fonts.google.com"))::gap(24),
+            )::gap(16)::cross(.stretch)),
+        )::gap(16)::pad(20)::cross(.stretch))
+    }
+}
+
+@_start
+int main = fn() {
+    let fonts := Fonts { 2, 1, false, false, Field.init() }; let own := &fonts;
+    own.*.recolor(); Icons(.rounded); AppFont(.inter);
+    RunApp("Fonts", 900, 640, ::Fonts.build, own);
+    0
+}

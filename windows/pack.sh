@@ -23,12 +23,14 @@ case $name in ''|.*|*[/\\:*?\"\<\>\|]*) fail "\`$name\` can't be the name of a f
 qt
 q=$tools/qt-6.8.3 to=$out/$name
 bridge=libs/libcarla-ui.dll; [ -f "$bridge" ] || bridge=$here/../lib-binaries/libcarla-ui-x86_64-windows.dll
-rm -rf "$to.new"; mkdir -p "$to.new"/{platforms,styles,imageformats}
+rm -rf "$to.new"; mkdir -p "$to.new"/{platforms,styles,imageformats,tls}
 cp "$exe" "$to.new/$name.exe"
 cp "$bridge" "$to.new/libcarla-ui.dll"
-cp "$here"/runtime/*.dll "$q"/bin/Qt6{Core,Gui,Widgets}.dll "$to.new/"
+cp "$here"/runtime/*.dll "$q"/bin/Qt6{Core,Gui,Widgets,Network}.dll "$to.new/"
 cp "$q/plugins/platforms/qwindows.dll" "$to.new/platforms/"
 cp "$q"/plugins/styles/*.dll "$to.new/styles/"; cp "$q"/plugins/imageformats/*.dll "$to.new/imageformats/"
+cp "$q/plugins/tls/qschannelbackend.dll" "$to.new/tls/"            # to get a font of Google
+if compgen -G "fonts/*.ttf" > /dev/null; then mkdir "$to.new/fonts"; cp fonts/*.ttf "$to.new/fonts/"; fi      # the ones of fonts/get.py
 if [ -z "$console" ]; then      # the subsystem of the .exe: 2 has a window, and 3 a console
     at=$(od -An -tu4 -j60 -N4 "$to.new/$name.exe"); at=$((at + 92))
     [ "$(od -An -tu2 -j$at -N2 "$to.new/$name.exe" | tr -d ' ')" = 3 ] && printf '\002' | dd of="$to.new/$name.exe" bs=1 seek=$at conv=notrunc status=none

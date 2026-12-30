@@ -1,0 +1,7 @@
+@settings
+base: {
+    port: 80
+    tls: { on: true version: 2 }
+}
+user: { tls: { version: 3 } debug: true }
+final: deepmerge(ref(base), ref(user))

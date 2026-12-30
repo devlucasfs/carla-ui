@@ -1,0 +1,11 @@
+..@import("json");
+
+using User = |int `id:"id" json:"user_id"`, c_strz `id:"name"`, int `json:"-"`|;
+User find = fn() { 7, "Ana \"bat\" Souza", 999 }
+
+-- in main
+let user := find();
+let text := @json(user);
+defer text.deinit();
+io.println(text);
+io.printf("% bytes, % fields\n", @sizeof(User), 3);

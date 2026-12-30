@@ -1,0 +1,24 @@
+-- ../fonts.py: the fonts and the icons of Google, for real. It waits for them, and with a picture knows if an icon is there
+..@import("./../../include.h.crl");
+..@import("clock");
+const io := @import("stdio");
+int wide = fn(c_strz text) { let at := .[int; 4] { 0, 0, 0, 0 }; _ = ui_where(text, &at as int*); at[2] }
+using Page = |Field `id:"name"`|;
+extend Page {
+    Widget* build = fn(self) { @destruct(self); Column(Text("wide MMMM iiii")::font("Press Start 2P"), Text("MMMM iiii of the app"), Text("MMMM iiii any"), Text("MMMM iiii one")::font(.lobster), Text("MMMM iiii two")::font(.bebas_neue), Text("MMMM iiii six")::font(.caveat), TextField(&name, "MMMM in a field")::disabled(true), Text("not a font")::font("../../etc"), Text("nobody has it")::font("Xyzzy Does Not Exist"), Row(Icon(.rocket_launch), Icon("favorite"), Icon("this_is_no_icon"), Icon(.search)::filled(), Button("Go", ::Page.none, self)::icon(.delete_forever))) }
+    void none = fn(self) { }
+}
+@_start
+int main = fn() {
+    let page := Page { Field.init() }; Icons(.sharp);
+    let window := OpenWindow("fonts", 500, 300, ::Page.build, &page); Settle();
+    let plain := wide("MMMM iiii any"); let i := 0; let first := wide("MMMM iiii of the app");
+    AppFont(.press_start_2p);
+    while i < 750 && wide("MMMM iiii of the app") < first * 3 / 2 { sleep_ms(20); Settle(); i++; }
+    let came := wide("MMMM iiii of the app") >= first * 3 / 2; let steps := i; i = 0; 
+    -- the icons have no size to look at: the test looks at the picture
+    while i < 100 && steps > 0 { sleep_ms(20); Settle(); i++; }
+    io.printf("% %\n", if came && wide("MMMM iiii one") != plain && wide("MMMM iiii two") != plain && wide("MMMM iiii six") != plain : "font" else if came : "some of them" else "none", if Shows(IconName.rocket_launch::text()) && Shows("favorite") && Tap(IconName.delete_forever::text()) == false && Tap("Go") : "icons" else "lost");
+    _ = window.save_picture("fonts.png");
+    0
+}

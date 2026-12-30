@@ -1,0 +1,42 @@
+-- The apps that run in a window over the page: the examples of carla-ui, and the ones of the shelf. Each one is a program apart, with its own colors: what
+-- is there is the code that the page shows, and not a picture of it
+..@import("./../../include.h.crl");
+..@import("./site.crl");
+..@import("./data/examples.crl");
+
+extend Running {
+    Widget* build = fn(self) { @destruct(self); WebView(&web) }
+
+    void closing = fn(self) {
+        @destruct(self);
+        let closed := window; window = nil as Window*;
+        closed.close();
+    }
+
+    void open = fn(self, int i) {
+        @destruct(self);
+        if window != nil { window.to_front(); return; }
+
+        let info := app_of(i); @destruct(&info);
+        let page := text_buf.init(64 as ulong); defer page.deinit();
+        page.push("./apps/"); page.push(app); page.push(".html");
+        web.go(page.as_cstr());
+
+        window = OpenWindow(app_title, app_width, app_height, ::Running.build, self);
+        window.min_size(260, 180);
+        window.on_close(::Running.closing, self);
+    }
+}
+
+extend Site {
+    void open_app = fn(self, int i) {
+        @destruct(self);
+        let one := running + i;
+        one.*.open(i);
+    }
+    -- Of an example, by its number
+    void run = fn(self, int which) {
+        @destruct(self);
+        self.*.open_app(which - UI_EXAMPLES);
+    }
+}

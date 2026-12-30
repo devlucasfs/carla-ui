@@ -1,0 +1,15 @@
+void increment(ptr) {
+  @_ : p
+  v = deref i32 p
+  v2 = add v, 1
+  storep i32 p, v2
+}
+
+export void _start() {
+  counter = alloc i32
+  store counter 9
+  address = ptr_to counter
+  call increment(address)
+  code = load counter
+  r = syscall 60, code
+}

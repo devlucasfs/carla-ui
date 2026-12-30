@@ -1,0 +1,26 @@
+..@import("./libs/carla-ui.h.crl");
+
+using Sales = |int `id:"view"`|;
+
+extend Sales {
+    Widget* build = fn(self) {
+        @destruct(self);
+        let weeks := .[int; 8] { 12, 19, 14, 27, 24, 38, 33, 46 };
+        let cities := .[int; 3] { 48, 31, 21 };
+        Column(
+            Row(Text("Sales")::style(.headline), Spacer(), Segmented(&view, "Line", "Bars"))::wide(),
+            Row(
+                Card(if view == 0 : LineChart(&weeks as int*, 8) else BarChart(&weeks as int*, 8))::flex(2),
+                Card(Column(DonutChart(&cities as int*, 3)::height(120), Legend("Recife", "Lisbon", "Tokyo"))::gap(12))::flex(1),
+            )::gap(12)::cross(.start),
+        )::gap(16)::pad(24)
+    }
+}
+
+@_start
+int main = fn() {
+    let sales := Sales { 0 };
+    Theme(.teal, .dark); AppFont(.inter);
+    RunApp("Sales", 620, 320, ::Sales.build, &sales);
+    0
+}

@@ -1,0 +1,22 @@
+-- A number goes in the switch, and only one case takes it
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./frame.crl");
+
+extend Site {
+    void status_changed = fn(self, int now) { self.*.repaint(STATUS); }
+
+    Widget* status_toy = fn(self) {
+        @destruct(self); @destruct(&toys);
+        let known := Wrap()::gap(8);
+        @for one in (200, 301, 404, 503) {
+            known.add(toy_choice(Textf("%", $one)::font(CODE_FONT)::bold()::color(if status == $one : WHITE else MUTED), status == $one, ROSE)::picks(&status, $one)::on_change(::Site.status_changed, self));
+        }
+        toy_frame("The first case that is right takes it.", "Drag the status", ROSE, Column(
+            Row(Textf("%", status)::font(CODE_FONT)::size(30)::bold()::color(.white)::width(72), Expanded(Slider(&status, 100, 599)::on_change(::Site.status_changed, self)))::gap(14)::wide(),
+            Row(known, Spacer(), Box(mono(describe(status), 18, ROSE)::bold())::enter(.fade)::key(case_of(status)::size() as int + 1))::wide(),
+        )::gap(16)::cross(.stretch))
+    }
+}

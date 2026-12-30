@@ -1,0 +1,73 @@
+-- The examples of Morgana: their code, what they print, and each of their steps
+..@import("./../../../include.h.crl");
+..@import("text");
+..@import("./../site.crl");
+..@import("./../data/examples.crl");
+..@import("./../toys/state.crl");
+..@import("./edit.crl");
+
+@for |name, number| in (|HELLO, 7|, |RECURSION, 8|, |LOOP, 9|, |POINTER, 10|, |PORT, 11|) { our const $name := $number; }     -- as in data/examples.crl
+our const LETTERS := 28;                -- the most that the message has
+
+-- The bytes of the message, and the line that ends it
+void hexes = fn(c_strz text, text_buf* to) {
+    let digits := "0123456789abcdef";
+    for int i = 0; text[i] != 0 && i < LETTERS; i++ { let c := .(text[i] as uint8) as int; to.*.push(digits[c / 16]); to.*.push(digits[c % 16]); }
+    to.*.push("0a");
+}
+int letters_of = fn(c_strz text) { let i := 0; while text[i] != 0 && i < LETTERS { i++; } i }
+
+int factorial_of = fn(int n) { let all := 1; for let i : 2..n + 1 { all *= i; } all }
+
+-- How many steps each one has
+int steps_of = fn(MorganaToys* toys, int which) {
+    @destruct(toys);
+    switch which { case RECURSION: depth * 2 case LOOP: limit + 1 case POINTER: 7 default: 1 }
+}
+
+void write_morgana = fn(MorganaToys* toys, int which, string code, text_buf* to) {
+    @destruct(toys);
+    let new := text_buf.init(128 as ulong); defer new.deinit();
+    switch which {
+        case HELLO: {
+            new.push("h"); hexes(message.text(), &new); new.push("\n  n = syscall 1, 1, msg, "); new.push(letters_of(message.text()) + 1); new.push("\n");
+            replace_in(code, "h48656c6c6f2c204d6f7267616e61210a\n  n = syscall 1, 1, msg, 16\n", new.as_cstr(), to);
+        }
+        case RECURSION: { new.push("call factorial("); new.push(depth); new.push(")\n  r ="); replace_in(code, "call factorial(5)\n  r =", new.as_cstr(), to); }
+        case LOOP: { new.push("sgt n, "); new.push(limit); replace_in(code, "sgt n, 10", new.as_cstr(), to); }
+        case POINTER: { new.push("store counter "); new.push(first); replace_in(code, "store counter 9", new.as_cstr(), to); }
+        case PORT: {
+            new.push("  io_set 0x04, 8, "); new.push(pin); new.push(", 1, 1        # DDRB: bit "); new.push(pin); new.push(" is an output\n  io_set 0x05, 8, "); new.push(pin);
+            new.push(if pin_on : ", 1, 1        # PORTB: bit " else ", 1, 0        # PORTB: bit "); new.push(pin); new.push(if pin_on : " on\n" else " off\n");
+            replace_in(code, "  io_set 0x04, 8, 5, 1, 1        # DDRB: bit 5 is an output\n  io_set 0x05, 8, 5, 1, 1        # PORTB: bit 5 on\n", new.as_cstr(), to);
+        }
+        default: to.*.push(code)
+    }
+}
+
+void print_morgana = fn(MorganaToys* toys, int which, text_buf* to) {
+    @destruct(toys);
+    switch which {
+        case HELLO: { let text := message.text(); for let i : 0..letters_of(text) { to.*.push(text[i]); } }
+        case RECURSION: { to.*.push("[exit "); to.*.push(factorial_of(depth)); to.*.push("]"); }
+        case LOOP: { to.*.push("sum = "); to.*.push(limit * .(limit + 1) / 2); }
+        case POINTER: { to.*.push("[exit "); to.*.push(first + 1); to.*.push("]"); }
+        default: { }
+    }
+}
+
+-- What each step runs
+c_strz step_of = fn(MorganaToys* toys, int which, int at) {
+    @destruct(toys);
+    switch which {
+        case HELLO: "msg = str"
+        case RECURSION: if at < depth - 1 : "rest = call" else if at == depth - 1 : "small = sle" else if at == depth : "ret 1" else "ret out"
+        case LOOP: if at == 0 : "store total 0" else if at == limit : "result = load" else "t2 = add"
+        case POINTER: switch_step(at)
+        case PORT: "io_set 0x05"
+        default: ""
+    }
+}
+c_strz switch_step = fn(int at) {
+    switch at { case 0: "counter = alloc" case 1: "store counter" case 2: "address = ptr_to" case 3: "v = deref" case 4: "v2 = add" case 5: "storep" default: "code = load" }
+}

@@ -1,0 +1,31 @@
+-- What apps are made with: carla-ui in front, and carla-http behind
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../code_view.crl");
+..@import("./../data/examples.crl");
+..@import("./../data/projects.crl");
+..@import("./projects.crl");
+
+extend Site {
+    -- The project, and the command that brings it
+    Widget* framework = fn(self, int which) {
+        let command := PACKAGE_COMMANDS + which - CARLA_UI;
+        Column(self.*.project_body(which), Gap(28), self.*.code_view(command, ROSE))::cross(.stretch)
+    }
+
+    Widget* frameworks = fn(self) {
+        let front := Column(
+            big_title("The whole app in one language", GRAPE, ROSE),
+            Gap(10),
+            about("The screen and the server are both Carla. The same types, the same tools, and only one language to learn.", 17),
+            Gap(if is_wide() : 64 else 40),
+            self.*.framework(CARLA_UI),
+        )::cross(.stretch);
+
+        Column(
+            section(AT_FRAMEWORKS, GRAPE, .top_right, front),
+            section(AT_HTTP, GRAPE, .top_left, self.*.framework(CARLA_HTTP)),
+        )::cross(.stretch)
+    }
+}

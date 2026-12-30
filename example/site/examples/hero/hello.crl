@@ -1,0 +1,15 @@
+const io := @import("stdio");
+
+c_strz greet = fn(int hour) {
+    switch hour {
+        case let h where h < 12: "Good morning"
+        case let h where h < 18: "Good afternoon"
+        default: "Good night"
+    }
+}
+
+@_start
+int main = fn() {
+    io.printf("%, world!\n", greet(21));
+    0
+}

@@ -1,0 +1,81 @@
+-- The examples of Eva
+..@import("./../../../include.h.crl");
+..@import("text");
+..@import("./../toys/state.crl");
+..@import("./edit.crl");
+
+@for |name, number| in (|SERVER, 16|, |MERGE, 17|, |TARGET_FILE, 18|, |CLEAN, 19|, |FROM_C, 20|) { our const $name := $number; }       -- as in data/examples.crl
+our const PATHS := 4;
+
+c_strz path_of = fn(int i) { switch i { case 0: "/home/ana/Documents/photo.jpg" case 1: "/srv/www/logo.png" case 2: "/var/backup.tar.gz" default: "/home/ana/notes.md" } }
+c_strz name_of = fn(int i) { switch i { case 0: "photo.jpg" case 1: "logo.png" case 2: "backup.tar.gz" default: "notes.md" } }
+c_strz kind_of = fn(int i) { switch i { case 0: "JPG" case 1: "PNG" case 2: "GZ" default: "MD" } }
+
+void push_host = fn(EvaToys* toys, text_buf* to) {
+    @destruct(toys);
+    if !has_host || host.is_empty() { to.*.push("localhost"); return; }
+    push_safe(to, host.text(), false, 24);
+}
+
+void write_eva = fn(EvaToys* toys, int which, string code, text_buf* to) {
+    @destruct(toys);
+    let new := text_buf.init(128 as ulong); defer new.deinit();
+    switch which {
+        case SERVER: { new.push("clamp("); new.push(port); replace_in(code, "clamp(80800", new.as_cstr(), to); }
+        case MERGE: {
+            new.push("user: {"); if user_port { new.push(" port: 8080"); } if user_tls { new.push(" tls: { version: 3 }"); } if user_debug { new.push(" debug: true"); }
+            new.push(if user_port || user_tls || user_debug : " }\nfinal: " else "}\nfinal: "); new.push(if join == 0 : "deepmerge" else "merge");
+            replace_in(code, "user: { tls: { version: 3 } debug: true }\nfinal: deepmerge", new.as_cstr(), to);
+        }
+        case TARGET_FILE: {
+            let left := for_linux as int + for_mac as int + for_uno as int + for_web as int;
+            new.push("artifacts: ["); if left > 0 { new.push("\n"); }
+            @for |on, name| in (|for_linux, "x86_64-linux"|, |for_mac, "aarch64-darwin"|, |for_uno, "avr_atmega328p"|, |for_web, "wasm64-web"|) { if $on { left--; new.push("    \""); new.push($name); new.push(if left > 0 : "\",\n" else "\"\n"); } }
+            new.push("]");
+            replace_in(code, "artifacts: [\n    \"x86_64-linux\",\n    \"aarch64-darwin\",\n    \"avr_atmega328p\"\n]", new.as_cstr(), to);
+        }
+        case CLEAN: replace_in(code, "/home/ana/Documents/photo.jpg", path_of(path), to)
+        default: to.*.push(code)
+    }
+}
+
+void print_eva = fn(EvaToys* toys, int which, text_buf* to) {
+    @destruct(toys);
+    switch which {
+        case SERVER: {
+            let real := if port > 65535 : 65535 else port;
+            to.*.push("host: \""); push_host(toys, to); to.*.push("\"\nport: "); to.*.push(real);
+            to.*.push("\nurl: \"http://"); push_host(toys, to); to.*.push(":"); to.*.push(real); to.*.push("\"");
+        }
+        case MERGE: {
+            -- `merge` has what is only in the base first, and then all of the user
+            if join == 1 && user_port && !user_tls { to.*.push("final: { tls: { on: true, version: 2 }, port: 8080"); to.*.push(if user_debug : ", debug: true }" else " }"); return; }
+            to.*.push("final: { port: "); to.*.push(if user_port : 8080 else 80);
+            to.*.push(if !user_tls : ", tls: { on: true, version: 2 }" else if join == 0 : ", tls: { on: true, version: 3 }" else ", tls: { version: 3 }");
+            to.*.push(if user_debug : ", debug: true }" else " }");
+        }
+        case CLEAN: {
+            to.*.push("name: \""); to.*.push(name_of(path)); to.*.push("\"\ntype: \""); to.*.push(kind_of(path)); to.*.push(if path < 2 : "\"\nimage: true" else "\"\nimage: false");
+            to.*.push("\nlabel: \""); to.*.push(name_of(path)); to.*.push(" is a "); to.*.push(kind_of(path)); to.*.push("\"");
+        }
+        case FROM_C: {
+            to.*.push("host "); push_name(toys, to); to.*.push("\n"); to.*.push(tag_web as int + tag_beta as int + tag_fast as int); to.*.push(" tags");
+        }
+        default: { }
+    }
+}
+void push_name = fn(EvaToys* toys, text_buf* to) { @destruct(toys); push_safe(to, server_name.text(), false, 24); }
+
+-- The config.eva that the C reads, that isn't in the example
+void push_config = fn(EvaToys* toys, text_buf* to) {
+    @destruct(toys);
+    let left := tag_web as int + tag_beta as int + tag_fast as int;
+    to.*.push("@server\nhost: \""); push_name(toys, to); to.*.push("\"\ntags: [");
+    @for |on, name| in (|tag_web, "web"|, |tag_beta, "beta"|, |tag_fast, "fast"|) { if $on { left--; to.*.push(" \""); to.*.push($name); to.*.push(if left > 0 : "\"," else "\" "); } }
+    to.*.push("]");
+}
+
+c_strz lit_eva = fn(EvaToys* toys, int which) {
+    @destruct(toys);
+    switch which { case SERVER: "port: clamp" case MERGE: "final:" case TARGET_FILE: "artifacts:" case CLEAN: "file:" default: "eva_listlen(tags)" }
+}

@@ -1,0 +1,12 @@
+..@import("./libs/carla-http.h.crl");
+..@import("text");
+
+-- It runs before the service, and can end the request
+void only_with_key = fn(http_mid mid) {
+    if !mid.header("x-key", "")::equals("carla") : mid.refuse(401);
+}
+
+void secret = fn(http_req req, http_wri res) { res.text("the cake is real\n"); }
+
+-- in main
+server.add_service(GET, "/secret", ::only_with_key, ::secret);

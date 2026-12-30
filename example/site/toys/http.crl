@@ -1,0 +1,42 @@
+-- The ones of carla-http: one thing to change in each, and the answer is under the code
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live/http.crl");
+..@import("./frame.crl");
+
+Widget* http_frame = fn(c_strz how, Widget* inside) { toy_frame("A server doesn't run in a browser: this is what the real one answers.", how, ROSE, inside) }
+Widget* send_button = fn(c_strz text, bool on) {
+    let button := Row(Icon(.send)::color(.white)::width(17)::height(17), Text(text)::weight(600)::color(.white))::gap(8)::pad(16, 9)::radius(9);
+    if on : button.gradient(GRAPE, ROSE, false) else button.fill(white(30))
+}
+
+extend Site {
+    void asked_again = fn(self, c_strz text) { }             -- the answer is made in each build
+
+    -- Both of them hear what one says
+    void say = fn(self) {
+        @destruct(self); @destruct(&http);
+        if line.is_empty() : return;
+        let words := text_buf.init(64 as ulong); defer words.deinit(); push_safe(&words, line.text(), true, 40);
+        said++;
+        let all := text_buf.init(256 as ulong); defer all.deinit();
+        all.push("ana > "); all.push(words.as_cstr());
+        @for who in ("ana", "bob") { all.push("\n"); all.push($who); all.push(" < #"); all.push(said); all.push(": "); all.push(words.as_cstr()); }
+        talk.set(all.as_cstr()); line.clear();
+    }
+
+    void connect = fn(self) { @destruct(self); @destruct(&http); if came < LAST_EVENT : return; came = 0; After(1000, ::Site.next_event, self); }
+    void next_event = fn(self) { @destruct(self); @destruct(&http); came++; if came < LAST_EVENT { After(1000, ::Site.next_event, self); } }
+
+    Widget* http_toy = fn(self, int which) {
+        @destruct(self); @destruct(&http);
+        switch which {
+            case PROTOCOLS: http_frame("Choose how to ask", Row(Segmented(&over, "HTTP/3", "HTTP/2", "HTTP/1.1")))
+            case API: http_frame("Send another name, or none", TextField(&user, "no name")::on_change(::Site.asked_again, self)::max_width(320))
+            case GUARD: http_frame("Send the key", Switch("x-key: carla", &has_key))
+            case CHAT: http_frame("Say something", Row(TextField(&line, "hi")::on_submit(::Site.say, self)::flex(1), send_button("Send", !line.is_empty())::on_tap(::Site.say, self))::gap(10)::max_width(460))
+            default: http_frame("Listen to it", Row(send_button(if came < LAST_EVENT : "Listening..." else "Connect", came == LAST_EVENT)::on_tap(::Site.connect, self)))
+        }
+    }
+}

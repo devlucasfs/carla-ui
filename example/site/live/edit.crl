@@ -1,0 +1,15 @@
+-- To change a part of a code
+..@import("./../../../include.h.crl");
+..@import("text");
+
+-- `text`, with `new` in the place of `old`
+void replace_in = fn(string text, c_strz old, c_strz new, text_buf* to) {
+    if !text.contains(old) { to.*.push(text); return; }
+    to.*.push(text.before(old)); to.*.push(new); to.*.push(text.after(old));
+}
+-- The number of the first line that has `part`, from 0, or -1
+int line_with = fn(c_strz text, c_strz part) {
+    let all := text.view(); let lines := all.lines(); let one := ""::view(); let i := 0;
+    while lines.next(&one) { if one.contains(part) : return i; i++; }
+    -1
+}

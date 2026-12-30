@@ -1,5 +1,5 @@
 // Opens a page in a Chromium without a window, and gives what it wrote: node web.mjs page.html [steps.mjs]
-// `steps.mjs` exports a function that gets { run, picture, size, wait, key, tap }. The code of the end is how many lines have FAIL, or an error.
+// `steps.mjs` exports a function that gets { run, picture, size, wait, key, tap, drag, write }. The code of the end is how many lines have FAIL, or an error.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,11 +37,12 @@ try {
             size: (width, height, mobile = false, dark = false) => Promise.all([ask("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }), ask("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] })]),
             picture: async name => writeFileSync(name, Buffer.from((await ask("Page.captureScreenshot")).data, "base64")),
             tap: async (x, y) => { for (const type of ["mousePressed", "mouseReleased"]) await ask("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }); await wait(60); },
+            drag: async (x, y, to_x, to_y) => { const at = (type, x, y, buttons) => ask("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 }); await at("mousePressed", x, y, 1); for (const part of [.3, .7, 1]) await at("mouseMoved", x + (to_x - x) * part, y + (to_y - y) * part, 1); await at("mouseReleased", to_x, to_y, 0); await wait(60); },
             write: words => ask("Input.insertText", { text: words }),
-            key: async (key, modifiers = 0) => { const code = { Enter: 13, Escape: 27 }[key] ?? key.toUpperCase().charCodeAt(0); await ask("Input.dispatchKeyEvent", { type: "keyDown", key, modifiers, windowsVirtualKeyCode: code, text: key === "Enter" ? "\r" : undefined }); await ask("Input.dispatchKeyEvent", { type: "keyUp", key, modifiers, windowsVirtualKeyCode: code }); await wait(60); },
+            key: async (key, modifiers = 0) => { const code = { Enter: 13, Escape: 27, Tab: 9 }[key] ?? key.toUpperCase().charCodeAt(0); await ask("Input.dispatchKeyEvent", { type: "keyDown", key, modifiers, windowsVirtualKeyCode: code, text: key === "Enter" ? "\r" : undefined }); await ask("Input.dispatchKeyEvent", { type: "keyUp", key, modifiers, windowsVirtualKeyCode: code }); await wait(60); },
         };
         await wait(500);
-        await (await import(pathToFileURL(resolve(steps)).href)).default(tools);
+        bad += await (await import(pathToFileURL(resolve(steps)).href)).default(tools);
     } else await over;
 } catch (e) { console.log("FAIL  " + (e.stack ?? e)); bad++; }
 clearTimeout(limit);

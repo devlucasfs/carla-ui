@@ -1,0 +1,84 @@
+-- The languages of the page: their words, and the color of each kind of word. painter.crl uses them
+..@import("./../../include.h.crl");
+
+using Lang = enum { carla, morgana, lua, c, eva, sake, shell };
+
+our const CODE_PLAIN := 0xFFE6E6E6;
+our const CODE_DIM   := 0xFF9A9AA8;         -- the signs, and what is around a code
+our const CODE_COMMENT := 0xFF7D7A8C;
+
+using Syntax = |
+    int    `id:"keyword"`,
+    int    `id:"flow"`,
+    int    `id:"kind"`,
+    int    `id:"text"`,
+    int    `id:"number"`,
+    int    `id:"directive"`,
+    int    `id:"special"`,
+    int    `id:"note"`,
+    int    `id:"function"`,
+    int    `id:"property"`,
+    c_strz `id:"keywords"`,
+    c_strz `id:"flows"`,
+    c_strz `id:"kinds"`,
+    c_strz `id:"specials"`       -- with a space around each word
+|;
+
+Syntax syntax_of = fn(Lang lang) {
+    switch lang {
+        case .carla: Syntax {
+            0xFFC77DFF, 0xFFFF6AC1, 0xFF8AD8F0, 0xFFF6BFD9, 0xFFFFB86C,
+            0xFFE05CFF, 0xFFFF5C93, 0xFF9EE6B8, 0xFFEBD4FF, CODE_PLAIN,
+            " fn let var const using as concept extend unfold extern export our self varargs dyn ",
+            " if else switch case default while for repeat break continue return defer where and or not ",
+            " int uint byte bool void c_strz string generic_ptr fn_ref half double uint8 uint16 uint32 uint64 uint512 float32 float64 float128 ",
+            " constexpr runa: reg ",
+        }
+        case .morgana: Syntax {
+            0xFFFF80AB, 0xFFCE6BE0, 0xFF8AD8F0, 0xFFF6BFD9, 0xFFFFB86C,
+            0xFFE05CFF, 0xFFFF4081, CODE_PLAIN, 0xFFFFC1E3, CODE_PLAIN,
+            " extern export unfold alloc store storep load deref move ptr_to cast pack extract str add sub mul and or xor shl shr eq ne sle slt sgt sge ",
+            " br brez brnz ret call ",
+            " i8 i16 i32 i64 ptr void u8 u16 u32 u64 ",
+            " syscall io_set io_load io_store ",
+        }
+        case .lua: Syntax {
+            0xFFB388FF, 0xFF8C9EFF, 0xFF80DEEA, 0xFFD1C4E9, 0xFFFFCC80,
+            CODE_PLAIN, 0xFFEA80FC, CODE_PLAIN, 0xFFE8DFFF, 0xFFB3C7FF,
+            " local function end do then ",
+            " if else elseif for while in return break and or not ",
+            " print ",
+            " ",
+        }
+        case .c: Syntax {
+            0xFFB388FF, 0xFF8C9EFF, 0xFF80DEEA, 0xFFD1C4E9, 0xFFFFCC80,
+            0xFFEA80FC, 0xFFEA80FC, CODE_PLAIN, 0xFFE8DFFF, 0xFFB3C7FF,
+            " static const struct NULL ",
+            " if else for while return ",
+            " int void char size_t Runa RunaValueFFI EvaParser EvaValue runa_callback ",
+            " ",
+        }
+        case .eva: Syntax {
+            0xFFFFB300, 0xFFFFB300, 0xFFFFE082, 0xFFFFE3C2, 0xFFFF7043,
+            0xFFFF9800, 0xFFFFB300, CODE_PLAIN, 0xFFFFD180, 0xFFFFAB7A,
+            " true false nil ",
+            " ",
+            " ",
+            " env ref else clamp format upper lower basename extname contains deepmerge ",
+        }
+        case .sake: Syntax {
+            0xFFFF5252, 0xFFFF8A80, 0xFFFFCC80, 0xFFFFCDD2, 0xFFFFB86C,
+            0xFFFFD54F, 0xFFFFD54F, 0xFFFFE0B2, CODE_PLAIN, CODE_PLAIN,
+            " architecture runner rule dependencies amends override ",
+            " log die ",
+            " x86_64 avr_atmega328p linux arduino ",
+            " ",
+        }
+        default: Syntax {
+            CODE_PLAIN, CODE_PLAIN, CODE_PLAIN, 0xFFF6BFD9, CODE_PLAIN,
+            CODE_PLAIN, 0xFFFF4081, CODE_PLAIN, CODE_PLAIN, CODE_PLAIN,
+            " ", " ", " ",
+            " carla bash curl ",
+        }
+    }
+}

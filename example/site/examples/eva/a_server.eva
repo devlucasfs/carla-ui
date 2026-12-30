@@ -1,0 +1,4 @@
+@server
+host: else(env("COFFEE_HOST"), "localhost")
+port: clamp(80800, 1, 65535)
+url: format("http://{}:{}", ref(host), ref(port))

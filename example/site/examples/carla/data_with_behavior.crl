@@ -1,0 +1,14 @@
+using Person = |int, c_strz|;
+
+extend Person {
+    Person make = fn(int age, c_strz name) { age, name }
+    void birthday = fn(self) { self->0.* += 1; }
+    void show = fn(self) {
+        if let age, name := self.*; true { io.printf("% is %\n", name, age); }
+    }
+}
+
+-- in main
+let p := Person.make(14, "Lucas");
+p.birthday();
+p.show();

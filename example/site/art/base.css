@@ -1,0 +1,4 @@
+/* the fonts are a link that build.sh makes */
+@import url("fonts/JosefinSans.css"); @import url("fonts/Poppins.css"); @import url("fonts/JetBrainsMono.css");
+* { box-sizing: border-box; margin: 0 } html, body { width: 1600px; height: 900px; overflow: hidden; background: #07040b }
+.grid { position: absolute; inset: 0; background: linear-gradient(#ffffff0b 1px, transparent 1px) 0 0/64px 64px, linear-gradient(90deg, #ffffff0b 1px, transparent 1px) 0 0/64px 64px; mask: radial-gradient(ellipse 70% 75% at 50% 50%, #000, transparent) }

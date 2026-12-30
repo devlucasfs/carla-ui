@@ -1,0 +1,61 @@
+-- The ones of Eva: what the file solves before the program sees it
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./../live/eva.crl");
+..@import("./../syntax.crl");
+..@import("./../painter.crl");
+..@import("./frame.crl");
+
+const APPLE := 0xFFFF9800;
+
+extend Site {
+    @for |name, which| in (|server_changed, SERVER|, |merge_changed, MERGE|, |target_file_changed, TARGET_FILE|, |clean_changed, CLEAN|) { void $name = fn(self, int now) { self.*.repaint($which); } }
+    -- Only what they print changes, and it is made in each build
+    void only_output = fn(self, c_strz text) { }
+
+    Widget* server_toy = fn(self) {
+        @destruct(self); @destruct(&eva);
+        toy_frame("The file asks the system, and has an answer for when it says nothing.", "Set the variable, and drag the port", APPLE, Column(
+            Wrap(Switch("COFFEE_HOST =", &has_host), TextField(&host, "cafe.dev")::on_change(::Site.only_output, self)::disabled(!has_host)::width(210))::gap(12)::cross(.center),
+            Row(Textf("port %", port)::font(CODE_FONT)::size(14)::color(if port > 65535 : 0xFFFF7043 else WHITE)::width(100), Expanded(Slider(&port, 1, 100000)::on_change(::Site.server_changed, self)))::gap(12)::wide(),
+            about_with_code(if port > 65535 : "There is no such port: `clamp` brings it to 65535." else "It is a port, so `clamp` leaves it as it is.", 13, APPLE),
+        )::gap(14)::cross(.stretch))
+    }
+
+    Widget* merge_toy = fn(self) {
+        @destruct(self); @destruct(&eva);
+        let lost := join == 1 && user_tls;
+        toy_frame("The user only writes what is different.", "Try merge in the place of deepmerge", APPLE, Column(
+            Segmented(&join, "deepmerge", "merge")::on_change(::Site.merge_changed, self),
+            Wrap(Switch("port: 8080", &user_port)::on_change(::Site.merge_changed, self), Switch("tls: { version: 3 }", &user_tls)::on_change(::Site.merge_changed, self), Switch("debug: true", &user_debug)::on_change(::Site.merge_changed, self))::gap(18),
+            Row(Icon(if lost : IconName.warning else IconName.success)::color(if lost : 0xFFFF7043 else 0xFF7CC68A)::width(20)::height(20), Expanded(Text(if lost : "tls.on is lost: merge changed the whole map." else "Nothing of the base was lost.")::color(if lost : 0xFFFF7043 else MUTED)))::gap(10)::wide(),
+        )::gap(16)::cross(.stretch))
+    }
+
+    Widget* target_file_toy = fn(self) {
+        @destruct(self); @destruct(&eva);
+        toy_frame("One `carla build` makes all of the ones that are here.", "Choose the machines", APPLE, Wrap(
+            Switch("Linux on a PC", &for_linux)::on_change(::Site.target_file_changed, self), Switch("Apple Silicon", &for_mac)::on_change(::Site.target_file_changed, self),
+            Switch("Arduino Uno", &for_uno)::on_change(::Site.target_file_changed, self), Switch("The web", &for_web)::on_change(::Site.target_file_changed, self),
+        )::gap(18))
+    }
+
+    Widget* clean_toy = fn(self) {
+        @destruct(self); @destruct(&eva);
+        let files := Wrap()::gap(8);
+        for let i : 0..PATHS { files.add(toy_choice(mono(name_of(i), 14, if path == i : WHITE else MUTED)::bold(), path == i, APPLE)::picks(&path, i)::on_change(::Site.clean_changed, self)); }
+        toy_frame("The program gets the name, the type and the text already made.", "Choose a file", APPLE, files)
+    }
+
+    Widget* from_c_toy = fn(self) {
+        @destruct(self); @destruct(&eva);
+        let text := text_buf.init(128 as ulong); defer text.deinit(); push_config(&eva, &text);
+        let config := paint_code(text.as_cstr(), Lang.eva); defer config.deinit();
+        toy_frame("This is the config.eva that the program opens.", "Change the file, and not the program", APPLE, Column(
+            Wrap(TextField(&server_name, "localhost")::on_change(::Site.only_output, self)::width(210), Checkbox("web", &tag_web), Checkbox("beta", &tag_beta), Checkbox("fast", &tag_fast))::gap(16)::cross(.center),
+            Box(Rich(&config)::font(CODE_FONT)::size(14)::leading(165)::color(CODE_PLAIN))::pad(18, 12)::fill(PANEL)::radius(10),
+        )::gap(14)::cross(.stretch))
+    }
+}

@@ -1,0 +1,27 @@
+..@import("./libs/carla-ui.h.crl");
+
+using Planets = |TableState `id:"table"`, int `id:"count"`|;
+
+extend Planets {
+    -- only the rows that are seen exist, so there can be a million of them
+    Widget* cell = fn(self, int row, int column) {
+        switch column {
+            case 0: Row(Icon(.globe)::color(.primary), Textf("Planet %", row + 1))::gap(10)
+            case 1: Textf("% km", .(row * 7919 + 2440) % 70000)
+            default: if row % 3 == 0 : Badge("rings", .teal) else Badge("rock", .gray)
+        }
+    }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        Table(&table, count, ::Planets.cell, self, Col("Name", 2), Col("Radius", 1, .end), Col("Kind", 1, .center))
+    }
+}
+
+@_start
+int main = fn() {
+    let planets := Planets { TableState.init(), 1000000 };
+    Theme(.blue, .dark);
+    RunApp("A million planets", 560, 360, ::Planets.build, &planets);
+    0
+}

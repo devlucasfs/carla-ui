@@ -1,0 +1,66 @@
+-- What somebody changed in the examples. The first values are the ones of the files
+..@import("./../../../include.h.crl");
+
+using Toys = |
+    int  `id:"birthdays"`,                                                                  -- Carla
+    bool `id:"with_id"`, bool `id:"with_name"`, bool `id:"with_secret"`,
+    int  `id:"up_to"`,                  -- of the factorial
+    int  `id:"status"`,
+    int  `id:"machine"`,
+    int  `id:"outputs"`, int `id:"pins_on"`
+|;
+
+-- A program that goes step by step
+using Player = |int `id:"at"`, bool `id:"playing"`, int `id:"example"`|;
+
+using MorganaToys = |
+    Field `id:"message"`,
+    int   `id:"depth"`,                 -- of the recursion
+    int   `id:"limit"`,                 -- of the loop
+    int   `id:"first"`,                 -- what the counter has
+    int   `id:"pin"`, bool `id:"pin_on"`
+|;
+using RunaToys = |
+    int `id:"system"`, int `id:"processor"`,
+    int `id:"baud"`, int `id:"pins"`,
+    int `id:"given"`,                   -- to `double_it`
+    int `id:"asked"`                    -- lang.name or lang.bits
+|;
+using EvaToys = |
+    bool `id:"has_host"`, Field `id:"host"`, int `id:"port"`,
+    int  `id:"join"`, bool `id:"user_port"`, bool `id:"user_tls"`, bool `id:"user_debug"`,       -- deepmerge or merge, and what the user wrote
+    bool `id:"for_linux"`, bool `id:"for_mac"`, bool `id:"for_uno"`, bool `id:"for_web"`,
+    int  `id:"path"`,
+    Field `id:"server_name"`, bool `id:"tag_web"`, bool `id:"tag_beta"`, bool `id:"tag_fast"`
+|;
+using SakeToys = |
+    Field `id:"who"`,
+    bool  `id:"has_ld"`, bool `id:"has_tool"`,
+    int   `id:"level"`, bool `id:"makes_hex"`
+|;
+using HttpToys = |
+    int   `id:"over"`,
+    Field `id:"user"`,
+    bool  `id:"has_key"`,
+    Field `id:"line"`, Field `id:"talk"`, int `id:"said"`,       -- what is being written, what they heard, how many times
+    int   `id:"came"`                   -- of the 3 events
+|;
+
+Toys        first_toys    = fn() { return 1, true, true, false, 60, 302, 0, 32, 32; }
+MorganaToys first_morgana = fn() { return Field.init("Hello, Morgana!"), 5, 10, 9, 5, true; }
+RunaToys    first_runa    = fn() { return 0, 0, 1, 48, 21, 0; }
+EvaToys     first_eva     = fn() { return false, Field.init("cafe.dev"), 80800, 0, false, true, true, true, true, true, false, 0, Field.init("localhost"), true, true, false; }
+SakeToys    first_sake    = fn() { return Field.init("World"), true, false, 0, true; }
+HttpToys    first_http    = fn() { return 0, Field.init("Ana"), false, Field.init(), Field.init(), 0, 3; }
+
+-- ------------------------------------------------------------------------------- of what somebody writes
+
+-- Only what can go inside of a text of any of the languages, and no more than `most` letters
+void push_safe = fn(text_buf* to, c_strz text, bool spaces, int most) {
+    let before := 32;           -- two spaces are only one for who reads a command
+    for int i = 0; text[i] != 0 && i < most; i++ {
+        let c := .(text[i] as uint8) as int;
+        let fine := c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 45 || c == 46 || c >= 128 || spaces && .(c == 32 || c == 33 || c == 44 || c == 63);
+        if fine && !.(c == 32 && before == 32) { to.*.push(text[i]); before = c; }
+    }
+}

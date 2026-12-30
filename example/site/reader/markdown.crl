@@ -1,0 +1,254 @@
+-- Makes the widgets of a page of the docs from its markdown. These are the ones that they use:
+--
+--     a paragraph, "- " for a list, "| a | b |" for a table, "## " for a title
+--     ```eva file:config.eva         a code, and what comes after a | in this line is only for who tests the docs
+--     ```output                      what the code before it prints
+--     ## References                  - Label|book/page, or an https address
+--     `code`, **bold** and [a link](book/page) inside of a text
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../syntax.crl");
+..@import("./../painter.crl");
+..@import("./../code_view.crl");
+..@import("./../data/books.crl");
+..@import("./entries.crl");
+
+our const AT_HEADING := 9000;           -- the `key` of the first title of a page
+const TEXT_COLOR := 0xFFC9C3D1;
+
+-- ------------------------------------------------------------------------------- inside of a line
+
+-- Is the text from `from` a link? Gives where its two parts end, or 0
+int link_end = fn(c_strz text, int from, int to, int* middle) {
+    let i := from + 1;
+    while i < to && text[i] != 93 as byte { i++; }                      -- ]
+    if i + 1 >= to || text[i + 1] != 40 as byte : return 0;             -- (
+    middle.* = i;
+    while i < to && text[i] != 41 as byte { i++; }
+    if i < to : i else 0
+}
+
+-- "eva/types" is /docs/eva/types
+void push_address = fn(text_buf* to, c_strz text, int from, int end) {
+    if !starts(text, from, "http") { to.*.push("/docs/"); }
+    for let i : from..end { to.*.push(text[i]); }
+}
+
+void inline_text = fn(Spans* out, c_strz text, int from, int to, int accent) {
+    let i := from;
+    while i < to {
+        let c := .(text[i] as uint8) as int;
+        if c == 96 {                                                    -- `code`
+            let end := i + 1; while end < to && text[end] != 96 as byte { end++; }
+            if end < to {
+                out.*.open_code(accent);
+                for let k : i + 1..end { if !.(text[k] == 92 as byte && text[k + 1] == 124 as byte) { out.*.put(text[k]); } }     -- \| in a table
+                out.*.close(); i = end + 1; continue;
+            }
+        }
+        if c == 42 {                                                    -- **bold**, and *a name*
+            let two := text[i + 1] == 42 as byte; let start := if two : i + 2 else i + 1; let end := start;
+            while end < to && text[end] != 42 as byte { end++; }
+            if end < to && end > start && text[start] != 32 as byte {
+                out.*.open(WHITE, two); for let k : start..end { out.*.put(text[k]); } out.*.close();
+                i = if two : end + 2 else end + 1; continue;
+            }
+        }
+        if c == 91 {                                                    -- [a link](to)
+            let middle := 0; let end := link_end(text, i, to, &middle);
+            if end > 0 {
+                let label := text_buf.init(32 as ulong); defer label.deinit(); let address := text_buf.init(64 as ulong); defer address.deinit();
+                for let k : i + 1..middle { if text[k] != 96 as byte { label.push(text[k]); } }
+                push_address(&address, text, middle + 2, end);
+                out.*.link(label.as_cstr(), address.as_cstr(), accent);
+                i = end + 1; continue;
+            }
+        }
+        -- the lines of a paragraph are only one
+        out.*.put(if c == 10 : 32 as byte else text[i]); i++;
+        if c == 10 { i = skip_spaces(text, i); }
+    }
+}
+
+Widget* prose = fn(c_strz text, int from, int to, int size, int accent) {
+    let words := Spans.init(); defer words.deinit();
+    inline_text(&words, text, from, to, accent);
+    Rich(&words)::size(size)::color(TEXT_COLOR)::leading(170)::selectable()
+}
+
+-- ------------------------------------------------------------------------------- a table
+
+-- The end of the cell that starts here: a | inside of ` or after a \ isn't one
+int cell_end = fn(c_strz text, int from) {
+    let i := from; let inside := false;
+    while text[i] != 0 && text[i] != 10 as byte {
+        if text[i] == 92 as byte && text[i + 1] == 124 as byte { i += 2; continue; }
+        if text[i] == 96 as byte { inside = !inside; }
+        if text[i] == 124 as byte && !inside : return i;
+        i++;
+    }
+    i
+}
+const MOST_COLUMNS := 8;
+
+Widget* table_of = fn(c_strz text, int from, int to, int accent) {
+    -- how much each column has to say decides how wide it is
+    let wide := .[int; MOST_COLUMNS] { 0, 0, 0, 0, 0, 0, 0, 0 }; let columns := 0; let i := from; let row := 0;
+    while i < to {
+        let at := skip_spaces(text, i) + 1; let k := 0;
+        while row != 1 && k < MOST_COLUMNS && text[at] != 10 as byte && text[at] != 0 {
+            let end := cell_end(text, at); if text[end] != 124 as byte : break;
+            if end - at > wide[k] { wide[k] = end - at; }
+            at = end + 1; k++;
+        }
+        if k > columns { columns = k; }
+        i = next_line(text, i); row++;
+    }
+    for let k : 0..columns { if wide[k] < 9 { wide[k] = 9; } if wide[k] > 42 { wide[k] = 42; } }
+
+    let rows := Column()::cross(.stretch); i = from; row = 0;
+    while i < to {
+        if row != 1 {                                                   -- | --- | --- |
+            let line_ := Row()::gap(18)::cross(.start)::pad(16, 10); let at := skip_spaces(text, i) + 1;
+            for let k : 0..columns {
+                let end := cell_end(text, at); let start := skip_spaces(text, at); let stop := end;
+                while stop > start && text[stop - 1] == 32 as byte { stop--; }
+                let cell := prose(text, start, stop, 14, accent);
+                if row == 0 { cell = cell.color(WHITE)::weight(600); }
+                line_.add(cell.flex(wide[k]));
+                at = if text[end] == 124 as byte : end + 1 else end;
+            }
+            if row > 1 { rows.add(line(white(14))); }
+            rows.add(if row == 0 : line_.fill(Alpha(accent, 26)) else line_);
+        }
+        i = next_line(text, i); row++;
+    }
+    let all := rows.border(white(28), 1)::radius(12)::fill(PANEL);
+    if columns > 2 && !is_wide() : ScrollX(all.width(columns * 150)) else all.wide()
+}
+
+-- ------------------------------------------------------------------------------- a code
+
+bool word_is = fn(c_strz text, int from, int to, c_strz name) { starts(text, from, name) && to - from == length_of(name) }
+Lang lang_at = fn(c_strz text, int from, int to) {
+    if word_is(text, from, to, "carla") : return .carla;
+    if word_is(text, from, to, "morgana") : return .morgana;
+    if word_is(text, from, to, "lua") : return .lua;
+    if word_is(text, from, to, "c") || word_is(text, from, to, "cpp") : return .c;
+    if word_is(text, from, to, "eva") || word_is(text, from, to, "json") : return .eva;
+    if word_is(text, from, to, "sake") : return .sake;
+    .shell
+}
+c_strz file_name_of = fn(Lang lang) {
+    switch lang { case .carla: "Carla" case .morgana: "Morgana" case .lua: "Lua" case .c: "C" case .eva: "Eva" case .sake: "Sake" default: "Terminal" }
+}
+-- The line that ends a code
+int fence_end = fn(c_strz text, int from) { let i := from; while text[i] != 0 && !is_fence(text, i) { i = next_line(text, i); } i }
+
+void push_range = fn(text_buf* to, c_strz text, int from, int end) { for let i : from..end { to.*.push(text[i]); } }
+
+-- `*at` is the line of the ```, and stays after the code and what it prints
+Widget* code_at = fn(c_strz text, int* at, int accent, generic_ptr site) {
+    let from := skip_spaces(text, at.*) + 3; let end := end_of_line(text, from);
+    let tag := from; while tag < end && text[tag] != 32 as byte { tag++; }
+    let lang := lang_at(text, from, tag);
+
+    let file := text_buf.init(32 as ulong); defer file.deinit();
+    for let i : tag..end { if text[i] == 124 as byte : break; if starts(text, i, "file:") { let k := i + 5; while k < end && text[k] != 32 as byte { file.push(text[k]); k++; } } }
+    if file.size() == 0 as ulong { file.push(if word_is(text, from, tag, "text") : "Text" else if word_is(text, from, tag, "json") : "JSON" else file_name_of(lang)); }
+
+    let start := next_line(text, end); let stop := fence_end(text, start);
+    let code := text_buf.init(1024 as ulong); defer code.deinit(); push_range(&code, text, start, stop - 1);
+    let prints := text_buf.init(256 as ulong); defer prints.deinit();
+    let next := next_line(text, stop); let after := next;
+    while is_blank(text, after) && text[after] != 0 { after = next_line(text, after); }
+    if starts(text, after, "```output") {
+        let first := next_line(text, after); let last := fence_end(text, first);
+        if last > first { push_range(&prints, text, first, last - 1); }
+        next = next_line(text, last);
+    }
+    at.* = next;
+
+    let painted := paint_code(code.as_cstr(), lang); defer painted.deinit();
+    let card := Column(card_bar(file.as_cstr(), accent, card_copy()::on_tap(::Site.copy_doc, site)::value(start)), line(Alpha(accent, 70)), code_lines(code.as_cstr(), &painted))::cross(.stretch);
+    if prints.size() > 0 as ulong { card.add(card_output(prints.as_cstr(), accent)); }
+    card.fill(PANEL)::border(Alpha(accent, 110), 1)::radius(14)::wide()
+}
+
+extend Site {
+    -- `from` is where the code starts, in the text of the book that is open
+    void copy_doc = fn(self, int from) {
+        @destruct(self); @destruct(&reader);
+        if open_entry < 0 : return;
+        let entry := entries + open_entry; let book := book_of(entry->0.*); @destruct(&book);
+        let code := text_buf.init(1024 as ulong); defer code.deinit(); push_range(&code, book_text, from, fence_end(book_text, from) - 1);
+        let whole := text_buf.init(1024 as ulong); defer whole.deinit(); write_program(code.as_cstr(), false, &whole);
+        SetClipboard(whole.as_cstr());
+        Notify(.success, "Copied", "");
+    }
+}
+
+-- ------------------------------------------------------------------------------- a page
+
+-- Label|book/page
+Widget* reference = fn(c_strz text, int from, int to, int accent) {
+    let middle := from; while middle < to && text[middle] != 124 as byte { middle++; }
+    let label := text_buf.init(64 as ulong); defer label.deinit(); push_range(&label, text, from, middle);
+    if middle == to : return Text(label.as_cstr())::color(MUTED);
+    let address := text_buf.init(64 as ulong); defer address.deinit(); push_address(&address, text, middle + 1, to);
+    let words := Spans.init(); defer words.deinit(); words.link(label.as_cstr(), address.as_cstr(), accent);
+    Row(Icon(if starts(text, middle + 1, "http") : IconName.open_in_new else IconName.arrow_forward)::color(accent)::width(15)::height(15), Rich(&words))
+        ::gap(8)::pad(14, 9)::radius(9)::border(Alpha(accent, 90), 1)
+}
+
+-- The end of what is together: a paragraph, a list or a table
+int block_end = fn(c_strz text, int from, int to) {
+    let i := next_line(text, from);
+    while i < to && !is_blank(text, i) && !is_fence(text, i) && !starts(text, i, "## ") { i = next_line(text, i); }
+    i
+}
+
+Widget* bullet_list = fn(c_strz text, int from, int to, int accent) {
+    let list := Column()::gap(9)::cross(.stretch); let i := from;
+    while i < to {
+        let end := next_line(text, i);
+        while end < to && !starts(text, skip_spaces(text, end), "- ") { end = next_line(text, end); }
+        list.add(Row(Box(dot(6, accent))::pad(2, 10, 0, 0), Expanded(prose(text, skip_spaces(text, i) + 2, end - 1, 16, accent)))::gap(13)::cross(.start)::wide());
+        i = end;
+    }
+    list
+}
+
+Widget* page_of = fn(c_strz text, int from, int to, int accent, generic_ptr site) {
+    let page := Column()::gap(18)::cross(.stretch); let refs := nil as Widget*;
+    let i := from; let first := true; let headings := 0; let in_refs := false; let in_footer := false;
+    while i < to {
+        if is_blank(text, i) { i = next_line(text, i); continue; }
+        if is_fence(text, i) { let at := i; page.add(code_at(text, &at, accent, site)); i = at; first = false; continue; }
+        if starts(text, i, "## ") {
+            let end := end_of_line(text, i);
+            in_refs = starts(text, i, "## References"); in_footer = starts(text, i, "## Footer");
+            if in_refs { refs = Wrap()::gap(10); page.add(line(white(20))); page.add(refs); }
+            else if !in_footer {
+                let name := text_buf.init(64 as ulong); defer name.deinit(); push_range(&name, text, i + 3, end);
+                page.add(title(name.as_cstr(), 26)::pad(0, 14, 0, 0)::key(AT_HEADING + headings)); headings++;
+            }
+            i = next_line(text, i); continue;
+        }
+        let end := block_end(text, i, to); let last := end; while last > i && text[last - 1] == 10 as byte { last--; }
+        let is_list := starts(text, skip_spaces(text, i), "- ");
+        if in_refs {
+            while i < end { let stop := end_of_line(text, i); if starts(text, i, "- ") { refs.add(reference(text, i + 2, stop, accent)); } i = next_line(text, i); }
+        }
+        else if text[i] == 124 as byte { page.add(table_of(text, i, last, accent)); }
+        else if is_list { page.add(bullet_list(text, i, end, accent)); }
+        else if first { page.add(prose(text, i, last, 19, accent)::color(WHITE)); }
+        else if in_footer {
+            page.add(Row(Icon(.info)::color(accent)::width(18)::height(18)::pad(0, 3, 0, 0), Expanded(prose(text, i, last, 15, accent)))::gap(12)::cross(.start)::pad(16, 13)::radius(11)::fill(Alpha(accent, 20))::wide());
+        }
+        else { page.add(prose(text, i, last, 16, accent)); }
+        i = end; first = false;
+    }
+    page
+}

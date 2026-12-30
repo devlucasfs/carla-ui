@@ -51,6 +51,8 @@ bring apksig.jar $google/build/apksig/8.13.2/apksig-8.13.2.jar c070ed1394629d746
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{res/drawable,assets,classes,dex,sign}
 cp "$page" "$work/assets/index.html"
+# the ones of fonts/get.py: without --internet, there is no other way for them to come
+if compgen -G "fonts/*.css" > /dev/null; then python3 "$here/../fonts/get.py" --page "$work/assets/index.html" > /dev/null; fi
 if [ -n "$icon" ]; then mkdir -p "$work/res/drawable-nodpi"; rmdir "$work/res/drawable"; cp "$icon" "$work/res/drawable-nodpi/icon.png"; else cp "$here/icon.xml" "$work/res/drawable/icon.xml"; fi
 NAME=$name ID=$id VERSION=$version CODE=$code INTERNET=$internet python3 - "$here/AndroidManifest.xml" "$work/AndroidManifest.xml" <<'P'
 import os, sys

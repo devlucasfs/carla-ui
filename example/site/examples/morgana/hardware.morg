@@ -1,0 +1,7 @@
+void _start() {
+  io_set 0x04, 8, 5, 1, 1        # DDRB: bit 5 is an output
+  io_set 0x05, 8, 5, 1, 1        # PORTB: bit 5 on
+  before = io_load 0x05, 8       # the whole register
+  ::forever::
+  br forever
+}

@@ -1,0 +1,5 @@
+export void _start() {
+  msg = str h48656c6c6f2c204d6f7267616e61210a
+  n = syscall 1, 1, msg, 16
+  r = syscall 60, 0
+}

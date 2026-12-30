@@ -1,0 +1,168 @@
+-- Reads a code only one time, from the start to the end, and gives each piece the color of what it is
+..@import("./../../include.h.crl");
+..@import("./syntax.crl");
+
+-- The letters that mean something, by their number
+@for | name, letter | in (
+    |NEW_LINE, 10|, |SPACE, 32|, |BANG, 33|, |QUOTE, 34|, |HASH, 35|, |DOLLAR, 36|, |PERCENT, 37|, |APOSTROPHE, 39|, |PAREN, 40|, |MINUS, 45|, |DOT, 46|,
+    |SLASH, 47|, |COLON, 58|, |EQUALS, 61|, |AT, 64|, |BRACKET, 91|, |BACKSLASH, 92|, |UNDERSCORE, 95|, |BACKTICK, 96|
+) { const $name := $letter; }
+
+bool is_digit  = fn(int c) { c >= 48 && c <= 57 }
+bool is_upper  = fn(int c) { c >= 65 && c <= 90 }
+bool is_letter = fn(int c) { is_upper(c) || c >= 97 && c <= 122 || c == UNDERSCORE }
+
+using Painter = |
+    c_strz `id:"code"`,
+    Lang   `id:"lang"`,
+    Syntax `id:"syntax"`,
+    int    `id:"at"`,
+    Spans  `id:"out"`
+|;
+
+extend Painter {
+    -- The letter that is `ahead` of this one; 0 is the end
+    int  peek = fn(self, int ahead) { @destruct(self); .(code[at + ahead] as uint8) as int }
+    int  now  = fn(self) { @destruct(self); .(code[at] as uint8) as int }
+    void take = fn(self) { @destruct(self); out.put(code[at]); at++; }
+    bool in_word = fn(self) { let c := self.*.now(); is_letter(c) || is_digit(c) }
+
+    -- Is what goes from `from` to `to` one of the words of the list?
+    bool is_one_of = fn(self, c_strz words, int from, int to) {
+        @destruct(self);
+        for int i = 0; words[i] != 0; i++ {
+            if words[i] != SPACE as byte : continue;
+            let k := 0;
+            while from + k < to && words[i + 1 + k] == code[from + k] { k++; }
+            if from + k == to && words[i + 1 + k] == SPACE as byte : return true;
+        }
+        false
+    }
+
+    -- ------------------------------------------------------------------- what may start here
+
+    bool starts_comment = fn(self) {
+        @destruct(self);
+        let c := self.*.now(); let next := self.*.peek(1);
+        if lang == .carla || lang == .lua : return c == MINUS && next == MINUS;
+        if lang == .c : return c == SLASH && next == SLASH;
+        if lang == .eva : return c == APOSTROPHE;
+        .(lang == .morgana || lang == .shell) && c == HASH
+    }
+    bool starts_text = fn(self) {
+        @destruct(self);
+        let c := self.*.now();
+        c == QUOTE || c == BACKTICK && .(lang == .carla || lang == .sake)
+    }
+    -- `@import`, `..@import`, `$name`, and `#include` in C
+    bool starts_directive = fn(self) {
+        @destruct(self);
+        let c := self.*.now();
+        c == AT || c == DOLLAR || c == HASH && lang == .c || c == DOT && self.*.peek(1) == DOT && self.*.peek(2) == AT
+    }
+
+    -- ------------------------------------------------------------------- each piece
+
+    void comment = fn(self) {
+        @destruct(self);
+        out.open(CODE_COMMENT, false);
+        while self.*.now() != 0 && self.*.now() != NEW_LINE { self.*.take(); }
+        out.close();
+    }
+
+    -- A text, or a note of Carla. `%` and `\n` stand out inside of it
+    void quoted = fn(self) {
+        @destruct(self); @destruct(&syntax);
+        let quote := self.*.now(); let color := if quote == QUOTE : text else note;
+        out.open(color, false);
+        self.*.take();
+        while self.*.now() != 0 && self.*.now() != quote {
+            let c := self.*.now(); let hole := c == PERCENT && lang != .sake;
+            if c != BACKSLASH && !hole { self.*.take(); continue; }
+
+            out.close(); out.open(special, true);
+            self.*.take();
+            if .(c == BACKSLASH || lang == .c) && self.*.now() != 0 { self.*.take(); }        -- \n, and %s
+            out.close(); out.open(color, false);
+        }
+        if self.*.now() != 0 { self.*.take(); }
+        out.close();
+    }
+
+    void directive_word = fn(self) {
+        @destruct(self); @destruct(&syntax);
+        out.open(directive, true);
+        while self.*.now() == DOT || self.*.now() == AT || self.*.now() == HASH || self.*.now() == DOLLAR { self.*.take(); }
+        while self.*.in_word() { self.*.take(); }
+        out.close();
+    }
+
+    void digits = fn(self) {
+        @destruct(self); @destruct(&syntax);
+        out.open(number, false);
+        while self.*.in_word() || self.*.now() == DOT && is_digit(self.*.peek(1)) { self.*.take(); }
+        out.close();
+    }
+
+    void word = fn(self) {
+        @destruct(self); @destruct(&syntax);
+        let from := at;
+        while self.*.in_word() { at++; }
+        let end := at; let after := self.*.now();
+
+        -- `syscall!` and `runa:` have their sign with them
+        let is_macro := lang == .carla && after == BANG && self.*.peek(1) != EQUALS;
+        let is_prefix := lang == .carla && after == COLON && self.*.is_one_of(specials, from, end + 1);
+        if is_macro || is_prefix { at++; }
+
+        -- in Carla, `reg` and `constexpr` are only special with what comes after them
+        let is_special := at > end || self.*.is_one_of(specials, from, end) && .(lang != .carla || after == BRACKET || after == PAREN);
+        let is_type := lang == .carla && is_upper(.(code[from] as uint8) as int) || self.*.is_one_of(kinds, from, end);
+        let is_bytes := lang == .morgana && code[from] == 104 as byte && end - from > 8;        -- h48656c6c6f
+
+        let color := if is_special : special
+        else if self.*.is_one_of(flows, from, end) : flow
+        else if self.*.is_one_of(keywords, from, end) : keyword
+        else if is_type : kind
+        else if is_bytes : text
+        else if after == PAREN : function
+        else if lang == .eva && after == COLON : property
+        else CODE_PLAIN;
+
+        let last := at; at = from;
+        out.open(color, color == keyword || color == flow || color == special);
+        while at < last { self.*.take(); }
+        out.close();
+    }
+
+    -- Until something else may start
+    void signs = fn(self) {
+        @destruct(self);
+        let from := at;
+        out.open(CODE_DIM, false);
+        while true {
+            let c := self.*.now();
+            if c == 0 || is_letter(c) || is_digit(c) || c == SPACE || c == NEW_LINE || c == QUOTE || c == BACKTICK || c == AT : break;
+            if c == MINUS && at > from : break;                 -- a comment
+            self.*.take();
+        }
+        out.close();
+    }
+}
+
+-- Who calls it has to `deinit` what it gives
+Spans paint_code = fn(c_strz code, Lang lang) {
+    let painter := Painter { code, lang, syntax_of(lang), 0, Spans.init() }; let own := &painter;
+    while own.*.now() != 0 {
+        let c := own.*.now();
+        if c == NEW_LINE && own.*.peek(1) == 0 : break;         -- the end of the file
+        if own.*.starts_comment()        { own.*.comment(); }
+        else if own.*.starts_text()      { own.*.quoted(); }
+        else if own.*.starts_directive() { own.*.directive_word(); }
+        else if is_digit(c)              { own.*.digits(); }
+        else if is_letter(c)             { own.*.word(); }
+        else if c == SPACE || c == NEW_LINE { own.*.take(); }
+        else { own.*.signs(); }
+    }
+    own->4.*
+}

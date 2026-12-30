@@ -1,0 +1,35 @@
+-- The notes of a type say what goes to the JSON
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./frame.crl");
+
+const KEY := 0xFF8AD8F0; const TEXT := 0xFFF6BFD9; const NUMBER := 0xFFFFB86C; const CODE_LIGHT := 0xFFCFCFCF;
+
+extend Site {
+    void json_changed = fn(self, int now) { self.*.repaint(JSON); }
+
+    -- With a line for each field, to be read
+    Widget* json_text = fn(self) {
+        @destruct(self); @destruct(&toys);
+        let text := Spans.init(); defer text.deinit(); let left := with_id as int + with_name as int + with_secret as int;
+        text.add("{\n");
+        @for |on, name, value, color| in (|with_id, "\"user_id\"", "7", NUMBER|, |with_name, "\"name\"", "\"Ana \\\"bat\\\" Souza\"", TEXT|, |with_secret, "\"secret\"", "999", NUMBER|) {
+            if $on { left--; text.add("  "); text.add($name, KEY, false); text.add(": "); text.add($value, $color, false); text.add(if left > 0 : ",\n" else "\n"); }
+        }
+        text.add("}");
+        Rich(&text)::font(CODE_FONT)::size(15)::leading(170)::color(CODE_LIGHT)
+    }
+
+    Widget* json_toy = fn(self) {
+        @destruct(self); @destruct(&toys);
+        let fields := Column(
+            Switch("The number, as user_id", &with_id)::on_change(::Site.json_changed, self),
+            Switch("The name", &with_name)::on_change(::Site.json_changed, self),
+            Switch("The one that has no name", &with_secret)::on_change(::Site.json_changed, self),
+        )::gap(12);
+        let result := Box(self.*.json_text())::pad(18, 12)::fill(PANEL)::radius(10)::min_height(if is_wide() : 152 else 0);
+        toy_frame("A User has three fields.", "Choose the ones that go out", ROSE, if is_wide() : Row(fields.flex(1), result.flex(1))::gap(24)::wide() else Column(fields, result)::gap(16)::cross(.stretch))
+    }
+}

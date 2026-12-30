@@ -1,0 +1,88 @@
+-- What happens when somebody touches something
+..@import("./../../include.h.crl");
+..@import("./site.crl");
+..@import("./parts.crl");
+..@import("./syntax.crl");
+..@import("./live.crl");
+..@import("text");
+..@import("./data/examples.crl");
+..@import("./data/books.crl");
+..@import("./reader/entries.crl");
+
+const SECTIONS := 8;        -- how many lines of the search are sections. After them are the books
+
+const IN_MAIN := "-- in main\n";
+
+const IMPORTS := "..@import(\"basic\");\nconst io := @import(\"stdio\");\n\n";
+const SERVER_STARTS := "    if var server, err := http_server.init(3000, true); err != nil : return 1;\n\n";
+const SERVER_RUNS := "\n    server.run();\n";
+
+-- Some examples only have what goes inside of `main`. This is the whole program, that can be built. The ones of
+-- carla-http have their own imports, and need a `server`
+void write_program = fn(c_strz code, bool of_server, text_buf* to) {
+    let all := code.view();
+    let text := all.trim();
+    if !text.contains(IN_MAIN) { to.*.push(text); return; }
+
+    let before := text.before(IN_MAIN); let after := text.after(IN_MAIN);
+    let top := before.trim(); let body := after.trim();
+    if !of_server { to.*.push(IMPORTS); }
+    if top.size() > 0 { to.*.push(top); to.*.push("\n\n"); }
+    to.*.push("@_start\nint main = fn() {\n");
+    if of_server { to.*.push(SERVER_STARTS); }
+    let lines := body.lines(); let one := ""::view();
+    while lines.next(&one) {
+        if one.size() > 0 { to.*.push("    "); to.*.push(one); }
+        to.*.push("\n");
+    }
+    if of_server { to.*.push(SERVER_RUNS); }
+    to.*.push("    0\n}\n");
+}
+
+extend Site {
+    void change_hour = fn(self, int now) { self.*.repaint(HERO_EXAMPLE); }
+
+    void copy = fn(self, int which) {
+        @destruct(self);
+        let example := example_of(which); @destruct(&example);
+        let text := text_buf.init(1024 as ulong); defer text.deinit();
+        let now := text_buf.init(1024 as ulong); defer now.deinit();
+        self.*.write_code(which, &now);
+        write_program(now.as_cstr(), which >= HTTP_EXAMPLES && which < TARGET_COMMANDS, &text);
+        SetClipboard(text.as_cstr());
+        Notify(.success, "Copied", if lang == .shell : "It goes in a terminal." else if lang == .eva || lang == .sake : "It is a whole file, ready to use." else "It is a whole program, ready to build.");
+    }
+
+    void go_to = fn(self, int section_key) {
+        @destruct(self);
+        menu_open = false;
+        if !reader.is_open() { Reveal(section_key); return; }
+        -- from the docs: the home page has to be there before
+        GoTo("/"); wanted = section_key; After(80, ::Site.arrive, self);
+    }
+    void arrive = fn(self) { @destruct(self); if wanted != AT_TOP { Reveal(wanted); } }
+
+    -- The list of `books`, in header.crl
+    void open_book = fn(self, int book) {
+        @destruct(self);
+        docs_open = false; menu_open = false;
+        let one := book_of(book); @destruct(&one); open_docs(book_id);
+    }
+
+    -- In the docs it is their own search. A phone has it in the menu
+    void toggle_search = fn(self) {
+        @destruct(self);
+        if !reader.is_open() { searching = !searching; return; }
+        if !FocusOn("Search the docs") { menu_open = true; }
+    }
+
+    -- The lines of `search_box`, in header.crl: the sections, the books, and two more
+    void run_command = fn(self, int which) {
+        @destruct(self);
+        let book := which - SECTIONS; let other := book - BOOKS;
+        if book < 0         { self.*.go_to(AT_TOP + which); }
+        else if other < 0   { self.*.open_book(book); }
+        else if other == 0  { installing = true; }
+        else                { open_url(GITHUB); }
+    }
+}

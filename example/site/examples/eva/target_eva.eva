@@ -1,0 +1,11 @@
+@target
+main: "src/main.crl"
+constexpr: "core/constexpr.lua"
+artifacts: [
+    "x86_64-linux",
+    "aarch64-darwin",
+    "avr_atmega328p"
+]
+
+@precompiler
+name: "norn"

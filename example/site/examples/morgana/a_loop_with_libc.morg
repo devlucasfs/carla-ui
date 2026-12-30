@@ -1,0 +1,26 @@
+extern i32 printf(ptr, i64)
+extern void exit(i32)
+
+export void _start() {
+  fmt = str h73756d203d20256c640a00
+  i = alloc i64
+  total = alloc i64
+  store i 1
+  store total 0
+
+  ::loop::
+  n = load i
+  done = sgt n, 10
+  brnz done, end
+  t = load total
+  t2 = add t, n
+  store total t2
+  n2 = add n, 1
+  store i n2
+  br loop
+
+  ::end::
+  result = load total
+  w = call printf(fmt, result)
+  call exit(0)
+}

@@ -1,0 +1,16 @@
+..@import("./libs/carla-http.h.crl");
+const io := @import("stdio");
+
+-- In the page: new EventSource("/clock").addEventListener("tick", ...)
+void clock = fn(http_req req, http_wri res) {
+    for let i : 1..4 {
+        let line := io.sprintf("% of 3", i);
+        let listening := res.event("tick", line);
+        line.deinit();
+        if listening == 0 : break;                      -- nobody is there anymore
+        http_sleep(1000);                               -- the other requests go on
+    }
+}
+
+-- in main
+server.add_service(GET, "/clock", ::clock);

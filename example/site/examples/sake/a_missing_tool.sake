@@ -1,0 +1,16 @@
+rule package {
+    die "{@} is not installed."
+}
+
+architecture x86_64
+
+x86_64::linux {
+    dependencies {
+        ld => package
+        "a-tool-that-is-missing" => package
+    }
+
+    runner binary {
+        `ld {object} -o {elf}`
+    }
+}

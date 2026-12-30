@@ -1,0 +1,42 @@
+-- The first thing that is seen
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../code_view.crl");
+..@import("./../header.crl");
+..@import("./../data/examples.crl");
+
+Widget* facts = fn() {
+    let all := Grid(if is_wide() : 4 else 2)::gap(20);
+    @for |value, text| in (
+        |"14 KiB", "a static hello world"|, |"2048 bits", "in an ordinary integer"|,
+        |"0", "libraries to link"|, |"2 KiB", "of RAM in its smallest target"|
+    ) { all.add(Column(title($value, if is_wide() : 34 else 26), about($text, 14))::gap(2)); }
+    all
+}
+
+extend Site {
+    Widget* hero = fn(self) {
+        let wide := is_wide();
+        let play := Row(Icon(.play_arrow)::filled()::color(ROSE)::width(20)::height(20), Text("Play with it")::weight(600)::color(ROSE))
+            ::gap(7)::pad(18, 12)::radius(10)::border(Alpha(ROSE, 190), 1)::fill(Alpha(ROSE, 26))::on_tap(::Site.go_to, self)::value(AT_PLAY);
+        let intro := Column(
+            Text("Carla")::font(TITLE_FONT)::size(if wide : 118 else 82)::bold()::ink(GRAPE, ROSE)::leading(105),
+            title("A systems language that hides nothing from you.", if wide : 38 else 28),
+            Gap(16),
+            about("Low level when you want it, comfortable when you need it. With its own backend, no libc and no LLVM in the way.", 18),
+            Gap(28),
+            Wrap(self.*.download_button(false), play, docs_button("Get started", "carla/getting-started", MUTED))::gap(14)::cross(.center),
+            Gap(14),
+            about("Version 26.8 patch 1 (alpha)", 13),
+        )::cross(.start);
+        let code := self.*.code_view(HERO_EXAMPLE, GRAPE);
+
+        section(AT_TOP, GRAPE, .top_right, Column(
+            if wide : Row(intro.flex(1), code.flex(1))::gap(48)::wide()
+                else Column(intro, code)::gap(34)::cross(.stretch),
+            Gap(if wide : 56 else 34),
+            facts(),
+        )::cross(.stretch))
+    }
+}

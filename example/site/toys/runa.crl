@@ -1,0 +1,50 @@
+-- The ones of Runa: the Lua inside of a program
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./../live/runa.crl");
+..@import("./frame.crl");
+
+const VIOLET := 0xFFB39DFF;
+
+Widget* answer = fn(c_strz condition, bool right) {
+    Row(Icon(if right : IconName.check else IconName.close)::color(if right : 0xFF7CC68A else MUTED)::width(18)::height(18), Expanded(mono(condition, 14, if right : WHITE else MUTED)), mono(if right : "true" else "false", 14, if right : 0xFF7CC68A else MUTED)::bold())::gap(10)::wide()
+}
+
+extend Site {
+    @for |name, which| in (|condition_changed, CONDITION|, |script_changed, SCRIPT|, |host_changed, HOST|, |table_changed, TABLE|) { void $name = fn(self, int now) { self.*.repaint($which); } }
+
+    Widget* condition_toy = fn(self) {
+        @destruct(self); @destruct(&runa);
+        let choices := Wrap(Segmented(&system, "Linux", "macOS", "Windows")::on_change(::Site.condition_changed, self), Segmented(&processor, "x86_64", "aarch64")::on_change(::Site.condition_changed, self))::gap(12);
+        toy_frame("The compiler asks Runa, and keeps the first one that is true.", "Change the machine", VIOLET, Column(choices, answer("os == Linux and arch == x86_64", system == 0 && processor == 0), answer("os == Darwin", system == 1))::gap(14)::cross(.stretch))
+    }
+
+    Widget* script_toy = fn(self) {
+        @destruct(self); @destruct(&runa);
+        toy_frame("The rule is in the script, and not in the program that reads it.", "Change the board", VIOLET, Column(
+            Wrap(mono("baud", 14, MUTED), Segmented(&baud, "9600", "115200", "921600")::on_change(::Site.script_changed, self))::gap(12)::cross(.center),
+            Row(Textf("pins %", pins)::font(CODE_FONT)::size(14)::color(MUTED)::width(76), Expanded(Slider(&pins, 8, 64)::on_change(::Site.script_changed, self)))::gap(12)::wide(),
+            answer("board.baud == 115200", baud == 1), answer("board.pins > 40", pins > 40),
+        )::gap(14)::cross(.stretch))
+    }
+
+    Widget* host_toy = fn(self) {
+        @destruct(self); @destruct(&runa);
+        let way := Wrap(
+            toy_choice(mono("Lua", 14, WHITE)::bold(), false, VIOLET), Textf("% >", given)::font(CODE_FONT)::size(17)::bold()::color(VIOLET),
+            toy_choice(mono("double_it, in C", 14, WHITE)::bold(), true, VIOLET), Textf("> %", given * 2)::font(CODE_FONT)::size(17)::bold()::color(0xFFFFCC80), toy_choice(mono("Lua", 14, WHITE)::bold(), false, VIOLET),
+        )::gap(12)::cross(.center);
+        toy_frame("The number goes to C and comes back.", "Drag it", VIOLET, Column(Slider(&given, 0, 500)::on_change(::Site.host_changed, self), way)::gap(16)::cross(.stretch))
+    }
+
+    Widget* table_toy = fn(self) {
+        @destruct(self); @destruct(&runa);
+        let fields := Column(
+            toy_choice(Row(mono("lang.name", 14, WHITE)::bold(), Spacer(), mono("\"Carla\"", 14, 0xFFD1C4E9))::wide(), asked == 0, VIOLET)::picks(&asked, 0)::on_change(::Site.table_changed, self),
+            toy_choice(Row(mono("lang.bits", 14, WHITE)::bold(), Spacer(), mono("2048", 14, 0xFFFFCC80))::wide(), asked == 1, VIOLET)::picks(&asked, 1)::on_change(::Site.table_changed, self),
+        )::gap(8)::cross(.stretch)::max_width(440);
+        toy_frame("The table is of C, and Lua reads it.", "Ask for a field", VIOLET, fields)
+    }
+}

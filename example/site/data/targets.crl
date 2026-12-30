@@ -1,0 +1,54 @@
+-- The processors that Carla compiles for
+using Target = |
+    c_strz `id:"picture"`,      -- assets/<picture>.webp, that ../art/chip.html draws
+    c_strz `id:"name"`,
+    c_strz `id:"systems"`,
+    c_strz `id:"text"`,
+    c_strz `id:"command"`
+|;
+our const TARGETS := 8;
+
+Target target_of = fn(int i) {
+    switch i {
+        case 0: Target {
+            "x86_64", "x86_64", "Linux, Windows",
+            "Morgana's own optimizer and register allocator. The benchmarks above are this target.",
+            "carla build -t x86_64-linux",
+        }
+        case 1: Target {
+            "apple", "Apple Silicon", "macOS",
+            "A Mach-O binary, also when the build machine is Linux. Needs clang and ld64.lld, or Xcode.",
+            "carla build -t aarch64-darwin",
+        }
+        case 2: Target {
+            "aarch64", "AArch64", "Linux, Android, Windows",
+            "From a server to the phone in your pocket. On Android you can compile inside Termux.",
+            "carla build -t aarch64-android",
+        }
+        case 3: Target {
+            "stm32", "STM32", "Bare metal",
+            "F103, F205 and F405. You get the whole firmware: startup, linker script, .elf, .bin and .hex.",
+            "carla build -t llvm --larch:stm32f405",
+        }
+        case 4: Target {
+            "esp32", "ESP32", "ESP-IDF",
+            "The Xtensa backend is made by Morgana, and the result goes inside a project of ESP-IDF.",
+            "carla build -t xtensa_lx7 -M esp32",
+        }
+        case 5: Target {
+            "riscv", "RISC-V", "Linux, bare metal, ESP32-C3",
+            "RV64 with Linux, the ESP32-C3, or any RV32 core with the extensions that you choose.",
+            "carla build -t llvm --larch:riscv32imac -o static-archive",
+        }
+        case 6: Target {
+            "atmega328p", "ATmega328P", "Bare metal, Arduino Uno",
+            "2 KiB of RAM and 64-bit integers anyway. The build needs an override in the Sake file: see the Sake docs.",
+            "carla build -t avr_atmega328p -M arduino",
+        }
+        default: Target {
+            "your_chip", "Your chip", "Any Cortex-M, any RV32",
+            "Choose the core and get a static archive. The startup and the HAL are the ones of your vendor.",
+            "carla build -t llvm --larch:armv8m.main+fp -o static-archive",
+        }
+    }
+}

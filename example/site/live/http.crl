@@ -1,0 +1,40 @@
+-- The examples of carla-http: what the server answers to what somebody asks
+..@import("./../../../include.h.crl");
+..@import("text");
+..@import("./../toys/state.crl");
+
+@for |name, number| in (|PROTOCOLS, 29|, |API, 30|, |GUARD, 31|, |CHAT, 32|, |EVENTS, 33|) { our const $name := $number; }      -- as in data/examples.crl
+our const LAST_EVENT := 3;
+
+void print_http = fn(HttpToys* toys, int which, text_buf* to) {
+    @destruct(toys);
+    switch which {
+        case PROTOCOLS: {
+            to.*.push("$ curl -k --http"); to.*.push(if over == 0 : "3-only" else if over == 1 : "2" else "1.1");
+            to.*.push(" https://localhost:8443/\nHello over HTTP/"); to.*.push(if over == 0 : "3!" else if over == 1 : "2!" else "1.1!");
+        }
+        case API: {
+            to.*.push("$ curl localhost:3000/users -d '");
+            if user.is_empty() { to.*.push("{}'\n{\"error\":\"user.name\"}"); return; }
+            to.*.push("{\"user\":{\"name\":\""); push_safe(to, user.text(), true, 24); to.*.push("\",\"tags\":[\"admin\"]}}'\ncreated "); push_safe(to, user.text(), true, 24); to.*.push(", that is admin");
+        }
+        case GUARD: to.*.push(if has_key : "$ curl -H 'x-key: carla' localhost:3000/secret\nthe cake is real" else "$ curl -si localhost:3000/secret | head -1\nHTTP/1.1 401 Unauthorized")
+        case CHAT: to.*.push(if talk.is_empty() : "ana < welcome\nbob < welcome" else talk.text())
+        default: {
+            to.*.push("$ curl -N localhost:3000/clock");
+            for let i : 1..came + 1 { to.*.push(if i == 1 : "\nevent: tick\ndata: " else "\n\nevent: tick\ndata: "); to.*.push(i); to.*.push(" of 3"); }
+        }
+    }
+}
+
+-- The line that answers
+c_strz lit_http = fn(HttpToys* toys, int which) {
+    @destruct(toys);
+    switch which {
+        case PROTOCOLS: "Hello over"
+        case API: if user.is_empty() : "res.status(422)" else "created %"
+        case GUARD: if has_key : "the cake is real" else "mid.refuse(401)"
+        case CHAT: if said > 0 : "conn.broadcast" else "\"welcome\""
+        default: "res.event("
+    }
+}

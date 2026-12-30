@@ -1,0 +1,188 @@
+-- The examples that somebody can change: what their code is now, what it prints, and the line that matters.
+-- The first code of the page is one, and here are the ones of Carla too: ./live has the ones of the other projects, and
+-- ./toys has what changes them.
+..@import("./../../include.h.crl");
+..@import("text");
+..@import("./site.crl");
+..@import("./syntax.crl");
+..@import("./painter.crl");
+..@import("./data/examples.crl");
+..@import("./live/edit.crl");
+..@import("./live/morgana.crl");
+..@import("./live/runa.crl");
+..@import("./live/eva.crl");
+..@import("./live/sake.crl");
+..@import("./live/http.crl");
+
+void push_bits = fn(text_buf* to, int byte_) {
+    to.*.push("0b");
+    for let i : 0..8 { to.*.push(if .(byte_ >> .(7 - i) & 1) == 1 : "1" else "0"); }
+}
+
+-- ------------------------------------------------------------------------------- what they print, as the real ones do
+
+c_strz greet = fn(int hour) {
+    switch hour {
+        case let h where h < 12: "Good morning"
+        case let h where h < 18: "Good afternoon"
+        default: "Good night"
+    }
+}
+c_strz describe = fn(int status) {
+    switch status {
+        case 200: "ok"
+        case 301, 302: "redirect"
+        case let code where code >= 500: "server error"
+        default: "unknown"
+    }
+}
+c_strz case_of = fn(int status) {
+    switch status {
+        case 200: "case 200"
+        case 301, 302: "case 301"
+        case let code where code >= 500: "case let code"
+        default: "default"
+    }
+}
+@for |name, number| in (|ON_LINUX, 0|, |ON_MAC, 1|, |ON_BOARD, 2|, |ON_WINDOWS, 3|) { our const $name := $number; }
+c_strz platform_of = fn(int machine) { switch machine { case ON_LINUX: "a penguin" case ON_MAC: "an apple" case ON_BOARD: "bare metal" default: "something else" } }
+
+-- The bits that a number needs, with all of its digits. In the web an integer has 64 bits, so it is made by parts here
+int factorial = fn(int n, text_buf* to) {
+    let digits := .[int; 80] { :: }; let bits := .[int; 80] { :: }; let count := 1; let parts := 1;     -- 9 digits, and 32 bits, in each one
+    for let i : 0..80 { digits[i] = 0; bits[i] = 0; }
+    digits[0] = 1; bits[0] = 1;
+    for let k : 2..n + 1 {
+        let more := 0;
+        for let i : 0..count { let now := digits[i] * k + more; digits[i] = now % 1000000000; more = now / 1000000000; }
+        if more > 0 { digits[count] = more; count++; }
+        more = 0;
+        for let i : 0..parts { let now := bits[i] * k + more; bits[i] = now & 0xFFFFFFFF; more = now >> 32; }
+        if more > 0 { bits[parts] = more; parts++; }
+    }
+    to.*.push(digits[count - 1]);
+    for let i : 1..count {
+        let part := digits[count - 1 - i]; let zeros := 100000000;
+        while zeros > 1 && part < zeros { to.*.push("0"); zeros /= 10; }
+        to.*.push(part);
+    }
+    let size := parts * 32 - 32; let top := bits[parts - 1];
+    while top > 0 { size++; top /= 2; }
+    size
+}
+-- The smallest unsigned integer that has room for them
+int type_with = fn(int bits) { let size := 64; while size < bits { size *= 2; } size }
+
+-- ------------------------------------------------------------------------------- of each example
+
+@for |name, number| in (|PERSON, 1|, |JSON, 2|, |BIG, 3|, |STATUS, 4|, |MACHINE, 5|, |BITS, 6|) { our const $name := $number; }      -- as in data/examples.crl
+our const FIRST_LIVE := 0;
+our const LAST_LIVE  := 23;
+
+extend Site {
+    void write_code = fn(self, int which, text_buf* to) {
+        @destruct(self); @destruct(&toys);
+        let example := example_of(which); @destruct(&example);
+        let all := code.view();
+        if which >= HELLO && which <= PORT { write_morgana(&morgana, which, all, to); return; }
+        if which >= CONDITION && which <= TABLE { write_runa(&runa, which, all, to); return; }
+        if which >= SERVER && which <= FROM_C { write_eva(&eva, which, all, to); return; }
+        if which >= RUNNER && which <= OVERRIDE { write_sake(&sake, which, all, to); return; }
+
+        let new := text_buf.init(256 as ulong); defer new.deinit();
+        switch which {
+            case HERO_EXAMPLE: { new.push("greet("); new.push(hour); new.push(")"); replace_in(all, "greet(21)", new.as_cstr(), to); }
+            case PERSON: { for let i : 0..birthdays { new.push("p.birthday();\n"); } replace_in(all, "p.birthday();\n", new.as_cstr(), to); }
+            case JSON: {
+                new.push(if with_id : "int `id:\"id\" json:\"user_id\"`, " else "int `id:\"id\" json:\"-\"`, ");
+                new.push(if with_name : "c_strz `id:\"name\"`, " else "c_strz `id:\"name\" json:\"-\"`, ");
+                new.push(if with_secret : "int `json:\"secret\"`" else "int `json:\"-\"`");
+                replace_in(all, "int `id:\"id\" json:\"user_id\"`, c_strz `id:\"name\"`, int `json:\"-\"`", new.as_cstr(), to);
+            }
+            case BIG: {
+                let digits := text_buf.init(700 as ulong); let size := type_with(factorial(up_to, &digits)); digits.deinit();
+                new.push("let factorial := 1 as uint"); new.push(size); new.push(";\nfor let i : 1.."); new.push(up_to + 1);
+                new.push(" { factorial = factorial * .(i as uint"); new.push(size); new.push("); }\nio.printf(\""); new.push(up_to); new.push("! =");
+                replace_in(all, "let factorial := 1 as uint512;\nfor let i : 1..61 { factorial = factorial * .(i as uint512); }\nio.printf(\"60! =", new.as_cstr(), to);
+            }
+            case STATUS: { new.push("io.println(describe("); new.push(status); new.push("));"); replace_in(all, "@for code in (200, 302, 503) { io.println(describe($code)); }", new.as_cstr(), to); }
+            case BITS: {
+                new.push("    reg[io, 0x04, 8] = "); push_bits(&new, outputs); new.push(";      -- DDRB: the pins that are outputs\n    reg[io, 0x05, 8] = "); push_bits(&new, pins_on); new.push(";      -- PORTB: the ones that are on\n");
+                let top := all.before("    reg[io, 0x04"); let end := all.after("LED on\n");
+                to.*.push(top); to.*.push(new.as_cstr()); to.*.push(end);
+            }
+            default: to.*.push(all)
+        }
+    }
+
+    void write_output = fn(self, int which, text_buf* to) {
+        @destruct(self); @destruct(&toys);
+        let example := example_of(which); @destruct(&example);
+        if which >= HELLO && which <= PORT { print_morgana(&morgana, which, to); return; }
+        if which >= CONDITION && which <= TABLE { print_runa(&runa, which, to); return; }
+        if which >= SERVER && which <= FROM_C { print_eva(&eva, which, to); return; }
+        if which >= RUNNER && which <= OVERRIDE { print_sake(&sake, which, to); return; }
+        if which >= PROTOCOLS && which <= EVENTS { print_http(&http, which, to); return; }
+        switch which {
+            case HERO_EXAMPLE: { to.*.push(greet(hour)); to.*.push(", world!"); }
+            case PERSON: { to.*.push("Lucas is "); to.*.push(14 + birthdays); }
+            case JSON: {
+                to.*.push("{");
+                if with_id { to.*.push("\"user_id\":7"); }
+                if with_name { if with_id { to.*.push(","); } to.*.push("\"name\":\"Ana \\\"bat\\\" Souza\""); }
+                if with_secret { if with_id || with_name { to.*.push(","); } to.*.push("\"secret\":999"); }
+                to.*.push("}\n24 bytes, 3 fields");
+            }
+            case BIG: { to.*.push(up_to); to.*.push("! = "); _ = factorial(up_to, to); to.*.push("\n1/3 = 0.3333333333333333333333333333333333"); }
+            case STATUS: to.*.push(describe(status))
+            case MACHINE: { to.*.push("running on "); to.*.push(platform_of(machine)); }
+            default: to.*.push(output)
+        }
+    }
+
+    int step_of_player = fn(self, int which) { @destruct(self); @destruct(&player); if example == which : at else 0 }
+
+    -- The line that is lit, or -1
+    int lit_line = fn(self, int which, c_strz code) {
+        @destruct(self); @destruct(&toys);
+        if which >= HELLO && which <= PORT : return line_with(code, step_of(&morgana, which, self.*.step_of_player(which)));
+        if which >= CONDITION && which <= TABLE : return line_with(code, lit_runa(&runa, which));
+        if which >= SERVER && which <= FROM_C : return line_with(code, lit_eva(&eva, which));
+        if which >= RUNNER && which <= OVERRIDE : return line_with(code, lit_sake(&sake, which));
+        if which >= PROTOCOLS && which <= EVENTS : return line_with(code, lit_http(&http, which));
+        switch which {
+            case HERO_EXAMPLE: line_with(code, if hour < 12 : "h < 12" else if hour < 18 : "h < 18" else "default")
+            case PERSON: if birthdays > 0 : line_with(code, "p.birthday();") + birthdays - 1 else -1
+            case JSON: line_with(code, "using User")
+            case BIG: line_with(code, "for let i")
+            case STATUS: line_with(code, case_of(status))
+            case MACHINE: line_with(code, platform_of(machine))
+            default: -1
+        }
+    }
+
+    -- After a change: the colors are only made for the new code
+    void repaint = fn(self, int which) {
+        @destruct(self); @destruct(&toys);
+        let text := text_buf.init(1024 as ulong); defer text.deinit();
+        self.*.write_code(which, &text);
+        let example := example_of(which); @destruct(&example);
+        let old := painted + which; old.*.deinit();
+        painted[which] = if which == MACHINE : paint_without(text.as_cstr(), platform_of(machine))
+            else if which == CONDITION : paint_without(text.as_cstr(), lit_runa(&runa, which)) else paint_code(text.as_cstr(), lang);
+    }
+    void repaint_all = fn(self) { for let i : FIRST_LIVE..LAST_LIVE + 1 { self.*.repaint(i); } }
+}
+
+-- The blocks of the other machines are there for who reads, and never get to the compiler
+Spans paint_without = fn(c_strz code, c_strz kept) {
+    let out := Spans.init(); let all := code.view(); let lines := all.lines(); let one := ""::view(); let first := true;
+    while lines.next(&one) {
+        if !first { out.add("\n"); }
+        first = false;
+        let text := one.copy(); defer text.deinit();
+        if one.contains("constexpr") && !one.contains(kept) { out.add(text.as_cstr(), 0xFF4A4455, false); continue; }
+        let painted := paint_code(text.as_cstr(), Lang.carla); out.join(&painted); painted.deinit();
+    }
+    out
+}

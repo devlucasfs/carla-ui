@@ -1,0 +1,17 @@
+i64 factorial(i64) {
+  @_ : n
+  small = sle n, 1
+  brez small, recurse
+  ret 1
+
+  ::recurse::
+  m = sub n, 1
+  rest = call factorial(m)
+  out = mul n, rest
+  ret out
+}
+
+export void _start() {
+  code = call factorial(5)
+  r = syscall 60, code
+}

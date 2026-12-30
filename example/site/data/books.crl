@@ -1,0 +1,23 @@
+-- The books of the docs. Their texts are ../docs/*.md: see ../docs/get.sh
+..@import("./../../../include.h.crl");
+
+our const BOOKS := 6;
+@for |name, number| in (|CARLA_BOOK, 0|, |STDLIB_BOOK, 1|, |MORGANA_BOOK, 2|, |RUNA_BOOK, 3|, |EVA_BOOK, 4|, |SAKE_BOOK, 5|) { our const $name := $number; }
+
+using Book = |
+    c_strz `id:"book_id"`,          -- /docs/<this>
+    c_strz `id:"book_name"`,
+    int    `id:"book_color"`,
+    c_strz `id:"book_text"`
+|;
+
+Book book_of = fn(int i) {
+    switch i {
+        case 1: Book { "stdlib",  "Standard library", 0xFFC77DFF, @embed("./../docs/stdlib.md") }
+        case 2: Book { "morgana", "Morgana",          0xFFFF80AB, @embed("./../docs/morgana.md") }
+        case 3: Book { "runa",    "Runa",             0xFFB39DFF, @embed("./../docs/runa.md") }
+        case 4: Book { "eva",     "Eva",              0xFFFF9800, @embed("./../docs/eva.md") }
+        case 5: Book { "sake",    "Sake",             0xFFE53935, @embed("./../docs/sake.md") }
+        default: Book { "carla",  "Carla",            0xFFFF4081, @embed("./../docs/carla.md") }
+    }
+}

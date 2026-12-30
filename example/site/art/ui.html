@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=base.css><style>
+body { background: radial-gradient(900px 700px at 12% 8%, #6d1b8f88, transparent), radial-gradient(900px 700px at 92% 96%, #ff408166, transparent), #07040b }
+.scene { position: absolute; inset: 0; perspective: 2400px }
+.win { position: absolute; border-radius: 16px; overflow: hidden; background: #17161a; box-shadow: 0 60px 140px #000c, 0 0 0 1.5px #ffffff2e, 0 0 90px #ff408133 }
+.win header { height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 17px; background: #221d28; font: 500 15px Poppins; color: #cfc8d6 } .win header i { width: 13px; height: 13px; border-radius: 50%; background: #ff5f57 } .win header i + i { background: #febc2e } .win header i + i + i { background: #28c840; margin-right: 10px }
+.win img { display: block; width: 100% }
+.main { width: 1050px; left: 120px; top: 112px; transform: rotateY(9deg) rotateX(4deg) rotateZ(-1deg) }
+.small { box-shadow: 0 40px 90px #000d, 0 0 0 1.5px #ffffff38, 0 0 70px #9c27b055 }
+.form { width: 340px; left: 34px; top: 500px; transform: rotateY(12deg) rotateX(4deg) rotateZ(-2deg) translateZ(90px) }
+.charts { width: 500px; left: 640px; top: 34px; transform: rotateY(-6deg) rotateX(4deg) rotateZ(1.5deg) translateZ(50px) }
+.phone { position: absolute; width: 322px; left: 1190px; top: 158px; padding: 11px; border-radius: 50px; background: linear-gradient(145deg, #4b3f57, #15111a 40%, #2e2437); box-shadow: 0 70px 130px #000e, 0 0 0 1.5px #ffffff40, 0 0 110px #ff408155; transform: rotateY(-14deg) rotateX(5deg) rotateZ(3deg) translateZ(150px) }
+.phone img { display: block; width: 100%; border-radius: 40px }
+</style><div class=grid></div><div class=scene>
+<div class="win main"><header><i></i><i></i><i></i>Studio</header><img src=shots/studio.png></div>
+<div class="win small charts"><header><i></i><i></i><i></i>Sales</header><img src=shots/charts.png></div>
+<div class="win small form"><header><i></i><i></i><i></i>New account</header><img src=shots/a_form.png></div>
+<div class=phone><img src=shots/studio_phone.png></div></div>

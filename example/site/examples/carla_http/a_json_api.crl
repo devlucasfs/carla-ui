@@ -1,0 +1,16 @@
+..@import("./libs/carla-http.h.crl");
+
+-- {"user": {"name": "Ana", "tags": ["admin", "beta"]}}
+void create = fn(http_req req, http_wri res) {
+    let name := req.json_get("user.name");
+    if name == nil {
+        res.status(422);
+        res.json("{\"error\":\"user.name\"}\n");
+        return;
+    }
+    res.status(201);
+    res.textf("created %, that is %\n", name, req.json_get("user.tags.0", "nobody"));
+}
+
+-- in main
+server.add_service(POST, "/users", ::create);

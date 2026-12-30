@@ -1,0 +1,47 @@
+-- The examples of Runa
+..@import("./../../../include.h.crl");
+..@import("text");
+..@import("./../toys/state.crl");
+..@import("./edit.crl");
+
+@for |name, number| in (|CONDITION, 12|, |SCRIPT, 13|, |HOST, 14|, |TABLE, 15|) { our const $name := $number; }       -- as in data/examples.crl
+
+int baud_of = fn(int i) { switch i { case 0: 9600 case 1: 115200 default: 921600 } }
+-- The block that stays: 0 and 1 are the ones of the code, and 2 is what is after them
+int block_of = fn(int system, int processor) { if system == 0 && processor == 0 : return 0; if system == 1 : return 1; 2 }
+
+void write_runa = fn(RunaToys* toys, int which, string code, text_buf* to) {
+    @destruct(toys);
+    let new := text_buf.init(128 as ulong); defer new.deinit();
+    switch which {
+        case SCRIPT: { new.push("baud = "); new.push(baud_of(baud)); new.push(", pins = "); new.push(pins); replace_in(code, "baud = 115200, pins = 48", new.as_cstr(), to); }
+        case HOST: { new.push("double_it("); new.push(given); new.push(")\\n"); replace_in(code, "double_it(21)\\n", new.as_cstr(), to); }
+        case TABLE: {
+            if asked == 0 { to.*.push(code); return; }
+            replace_in(code, "    RunaValueFFI name = runa_loadstring(runa, \"return lang.name\\n\");\n    printf(\"%s\\n\", as_string(name));\n    runa_value_free(name);\n",
+                "    RunaValueFFI bits = runa_loadstring(runa, \"return lang.bits\\n\");\n    printf(\"%zu\\n\", as_integer(bits));\n    runa_value_free(bits);\n", to);
+        }
+        default: to.*.push(code)
+    }
+}
+
+void print_runa = fn(RunaToys* toys, int which, text_buf* to) {
+    @destruct(toys);
+    switch which {
+        case CONDITION: to.*.push(switch_block(block_of(system, processor)))
+        case SCRIPT: { to.*.push("board: devkit"); if baud == 1 && pins > 40 { to.*.push("\nfast serial, plenty of pins"); } }
+        case HOST: { to.*.push("Lua says "); to.*.push(given * 2); }
+        default: to.*.push(if asked == 0 : "Carla" else "2048")
+    }
+}
+c_strz switch_block = fn(int block) { switch block { case 0: "Linux on a PC" case 1: "a Mac" default: "something else" } }
+
+c_strz lit_runa = fn(RunaToys* toys, int which) {
+    @destruct(toys);
+    switch which {
+        case CONDITION: switch_block(block_of(system, processor))
+        case SCRIPT: if baud == 1 && pins > 40 : "fast serial" else "if board.baud"
+        case HOST: "make_integer(as_integer"
+        default: if asked == 0 : "\"name\", make" else "\"bits\", make"
+    }
+}

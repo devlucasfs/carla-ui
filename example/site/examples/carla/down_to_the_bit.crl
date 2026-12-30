@@ -1,0 +1,6 @@
+@_start
+void main = fn() {
+    reg[io, 0x04, 8, 5..6] = 0b1;      -- DDRB, bit 5: the LED pin is an output
+    reg[io, 0x05, 8, 5..6] = 0b1;      -- PORTB, bit 5: LED on
+    while true { }
+}

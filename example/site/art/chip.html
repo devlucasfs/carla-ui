@@ -1,0 +1,126 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=800, initial-scale=1, minimum-scale=1"><!-- One processor over its board: build.sh puts its name in the place of CHIP. The one of carla is the banner, for who shares the page -->
+<link rel=stylesheet href=base.css><style>
+html, body { width: 800px; height: 800px }
+#scene { position: absolute; left: 0; top: 0; width: 800px; height: 800px; overflow: hidden; perspective: 2100px; perspective-origin: 50% 20% }
+#board { position: absolute; left: 400px; top: 352px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(52deg) rotateZ(-40deg) }
+#board > *, .up > * { position: absolute; transform-style: preserve-3d } #board > svg { left: -1100px; top: -1100px }
+.c { translate: -50% -50% }
+#shade { position: absolute; inset: 0; background: radial-gradient(520px 460px at 50% 44%, transparent 40%, #07040bcc 100%) }
+#light { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(420px 260px at 32% 12%, #ffffff1f, transparent) }
+.etch { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font: 700 60px/1.05 "Josefin Sans"; letter-spacing: .02em } .etch small { font: 500 19px/1.7 "JetBrains Mono"; opacity: .62; letter-spacing: .06em }
+/* the banner: what matters is far from the borders, that X cuts */
+.banner, .banner #scene { width: 1600px; height: 900px } .banner #board { left: 1186px; top: 415px } .banner #scene { perspective-origin: 72% 20% }
+.banner #shade { background: linear-gradient(90deg, #07040bd0 10%, #07040ba0 44%, transparent 66%), radial-gradient(1100px 760px at 72% 48%, transparent 45%, #07040be6) }
+.banner #light { background: radial-gradient(620px 380px at 66% 8%, #ffffff1c, transparent) }
+#words { position: absolute; left: 104px; top: 0; height: 900px; width: 760px; display: flex; flex-direction: column; justify-content: center; color: #fff }
+#words h1 { font: 700 256px/.92 "Josefin Sans"; letter-spacing: -.035em; margin-left: -24px; padding: 24px 0 0 12px; width: max-content; background: linear-gradient(95deg, #b53bd0, #ff4081 80%); -webkit-background-clip: text; color: transparent }
+#words h2 { font: 700 62px/1.14 "Josefin Sans"; letter-spacing: -.01em; margin-top: 6px } #words p { font: 500 27px "JetBrains Mono"; color: #c9bfd3; margin-top: 40px; white-space: nowrap } #words p b { color: #ff4081; font-weight: 500; padding: 0 7px }
+</style><div class=grid></div><div id=scene><div id=board></div></div><div id=shade></div><div id=light></div>
+<script>
+const NAME = "CHIP", COLOR = { x86_64: "#ff4d8d", apple: "#b58cff", aarch64: "#46d3ff", stm32: "#5f8dff", esp32: "#ff6a52", riscv: "#ffb547", atmega328p: "#38e0bd", your_chip: "#ff5caa", carla: "#ff4081" }[NAME];
+const board = document.getElementById("board");
+document.body.style.background = `radial-gradient(620px 520px at 50% 42%, ${COLOR}4d, transparent), linear-gradient(160deg, #150a1c, #07040b 70%)`;
+let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+// A flat piece at a height, and a solid: the same piece many times, one over the other, with its sides darker than the top
+const flat = (w, h, z, style, inside = "") => board.insertAdjacentHTML("beforeend", `<div class=c style="width:${w}px;height:${h}px;transform:translateZ(${z}px);${style}">${inside}</div>`);
+function solid(w, h, from, to, side, top, radius = 10, inside = "", at = "") {
+    for (let z = from; z < to; z += 1.5) flat(w, h, z, `border-radius:${radius}px;background:${side};${at}`);
+    flat(w, h, to, `border-radius:${radius}px;background:${top};${at}`, inside);
+}
+const shadow = (w, h, blur = 40) => flat(w + 30, h + 30, 1, `border-radius:30px;background:#000d;filter:blur(${blur}px);margin:22px 0 0 -26px`);
+const etch = (name, small, color = "#ffffffd9", size = 60) => `<div class=etch style="color:${color};font-size:${size}px">${name}<small>${small}</small></div>`;
+
+// The lines of the board. `ends` are where they start and to what side they go
+function traces(ends, width = 3) {
+    let lines = "", vias = "";
+    for (const [x, y, dx, dy] of ends) {
+        const first = 40 + random() * 130, turn = (random() < .5 ? -1 : 1) * (40 + random() * 150), last = 160 + random() * 520;
+        const a = [x + dx * first, y + dy * first], b = [a[0] + dx * Math.abs(turn) + dy * turn, a[1] + dy * Math.abs(turn) + dx * turn], c = [b[0] + dx * last, b[1] + dy * last];
+        const d = `M${x} ${y}L${a}L${b}L${c}`, bright = random() < .38;
+        lines += `<path d="${d}" stroke="${bright ? COLOR : "#5a4569"}" stroke-width="${width}" opacity="${bright ? .95 : .6}"/>` + (bright ? `<path d="${d}" stroke="${COLOR}" stroke-width="${width * 4}" opacity=".5" filter="url(#b)"/>` : "");
+        vias += `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#0b0610" stroke="${bright ? COLOR : "#5a4569"}" stroke-width="4"/>`;
+    }
+    board.insertAdjacentHTML("afterbegin", `<svg width=2200 height=2200 viewBox="-1100 -1100 2200 2200" fill=none stroke-linejoin=round><defs><filter id=b x=-50% y=-50% width=200% height=200%><feGaussianBlur stdDeviation=9 /></filter><radialGradient id=m><stop offset=.3 stop-color=#fff /><stop offset=1 stop-color=#fff stop-opacity=0 /></radialGradient><mask id=k><circle r=900 fill="url(#m)" /></mask></defs><g mask="url(#k)"><rect x=-1100 y=-1100 width=2200 height=2200 fill="#1a0f22"/>${lines}${vias}</g></svg>`);
+}
+// `count` places in each of the sides of a w x h
+function around(w, h, count, sides = "news") {
+    const out = [];
+    for (let i = 0; i < count; i++) { const t = (i + .5) / count - .5; if (sides.includes("n")) out.push([t * w, -h / 2, 0, -1]); if (sides.includes("s")) out.push([t * w, h / 2, 0, 1]); if (sides.includes("w")) out.push([-w / 2, t * h, -1, 0]); if (sides.includes("e")) out.push([w / 2, t * h, 1, 0]); }
+    return out;
+}
+const METAL = "linear-gradient(115deg, #8f8798, #f4f0f8 28%, #a49bad 46%, #ded8e4 64%, #857c90)", GOLD = "linear-gradient(120deg, #a8752a, #ffe3a0 40%, #c8913b 60%, #f7d58a)";
+const BLACK = "linear-gradient(135deg, #4a4453, #211c29 38%, #17131d 70%, #2c2634)", BLACK_SIDE = "#0d0a11";
+// The small parts that are always next to a chip
+function parts(list) { for (const [x, y, turn] of list) { const w = turn ? 22 : 46, h = turn ? 46 : 22, at = `margin:${y / 2}px 0 0 ${x / 2}px`; solid(w, h, 2, 17, "#8d8594", METAL, 3, "", at); solid(turn ? w : w - 22, turn ? h - 22 : h, 2, 19, "#2b1c14", "linear-gradient(120deg, #b0855f, #6d4a31)", 1, "", at); } }
+
+const draw = {
+    x86_64() {
+        traces(around(560, 560, 13)); shadow(560, 560);
+        solid(560, 560, 2, 18, "#27402f", `repeating-linear-gradient(90deg, #ffffff08 0 3px, transparent 3px 14px), linear-gradient(135deg, #3b6b4c, #1c3526)`, 14);
+        for (const [x, y] of [[-245, -245], [245, 245]]) flat(30, 30, 19, `background:${GOLD};clip-path:polygon(0 0,100% 0,0 100%);margin:${y}px 0 0 ${x}px;rotate:${x > 0 ? 180 : 0}deg`);
+        for (const t of [-190, -130, -70, 70, 130, 190]) for (const s of [-1, 1]) flat(26, 13, 20, `border-radius:2px;background:${METAL};margin:${s * 254}px 0 0 ${t}px`);
+        solid(456, 456, 18, 27, "#6f6879", METAL, 30); solid(410, 410, 27, 52, "#7b7485", `repeating-linear-gradient(100deg, #ffffff12 0 1px, transparent 1px 4px), ${METAL}`, 26, etch("x86_64", "LINUX · WINDOWS", "#3b3344", 78));
+    },
+    apple() {
+        traces(around(620, 480, 12)); shadow(620, 480);
+        solid(620, 480, 2, 16, "#241a30", "linear-gradient(135deg, #3d2d52, #1b1326)", 16);
+        board.insertAdjacentHTML("beforeend", `<div class=c style="width:596px;height:456px;transform:translateZ(17px);border-radius:12px;border:15px solid #b9b0c4;border-image:${METAL} 1"></div>`);
+        const cells = Array.from({ length: 64 }, (_, i) => `<i style="background:hsl(${255 + random() * 80} 75% ${38 + random() * 34}% / ${.35 + random() * .5});border-radius:2px;grid-column:span ${1 + (random() * 2.4 | 0)}"></i>`).join("");
+        solid(316, 330, 16, 27, "#3a2a55", "conic-gradient(from 210deg at 40% 40%, #ffb0e4, #8f7bff, #62d2ff, #b58cff, #ff8ac8, #ffb0e4)", 5, `<div style="position:absolute;inset:9px;display:grid;grid-template-columns:repeat(9,1fr);grid-auto-rows:1fr;gap:4px;opacity:.85">${cells}</div>${etch("arm64", "macOS", "#fff", 70).replace("etch style=\"", "etch style=\"text-shadow:0 2px 14px #1b0f33,0 0 4px #1b0f33;")}`, "margin-left:-108px");
+        for (const y of [-86, 86]) solid(158, 156, 16, 36, BLACK_SIDE, BLACK, 6, etch("", "UNIFIED<br>MEMORY"), `margin:${y}px 0 0 172px`);
+    },
+    aarch64() {
+        traces(around(440, 440, 14)); shadow(440, 440); parts([[-640, -120, 1], [-640, 40, 1], [-90, -640], [90, -640], [650, 120, 1], [120, 650]]);
+        solid(440, 440, 6, 20, "#1d3a45", "linear-gradient(135deg, #2f6172, #12303b)", 10);
+        for (const [x, y] of around(414, 414, 20)) flat(11, 11, 21, `border-radius:50%;background:${GOLD};margin:${y}px 0 0 ${x}px`);
+        solid(366, 366, 20, 34, BLACK_SIDE, BLACK, 8); solid(344, 344, 36, 54, BLACK_SIDE, BLACK, 8, `<div style="position:absolute;left:22px;top:22px;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 3px ${COLOR}"></div>` + etch("AArch64", "LINUX · ANDROID", "#d9f6ff", 68));
+    },
+    stm32() {
+        const pins = around(400, 400, 16); traces(pins.map(([x, y, a, b]) => [x + a * 58, y + b * 58, a, b])); shadow(440, 440); parts([[-700, -200, 1], [700, -260, 1], [-330, 720], [700, 260, 1]]);
+        for (const [x, y, a, b] of pins) { for (const [out, z, long] of [[44, 4, 34], [28, 12, 14], [14, 21, 34]]) solid(a ? long : 12, b ? long : 12, z, z + 5, "#8b8398", METAL, 2, "", `margin:${(y + b * out)}px 0 0 ${(x + a * out)}px`); }
+        solid(404, 404, 8, 46, BLACK_SIDE, BLACK, 12, `<div style="position:absolute;left:26px;bottom:26px;width:32px;height:32px;border-radius:50%;background:radial-gradient(#0c0910, #3a3344)"></div>` + etch("STM32", "ARM CORTEX-M<br>F103 · F205 · F405", "#e4eaff", 88));
+    },
+    esp32() {
+        traces([...around(390, 440, 12, "we")]); shadow(400, 600);
+        solid(400, 610, 3, 15, "#120d16", "linear-gradient(135deg, #2b2331, #120d17)", 6);
+        for (const [x, y] of around(384, 408, 12, "we")) flat(18, 17, 16, `border-radius:3px;background:${GOLD};margin:${y + 75}px 0 0 ${x}px`);
+        board.insertAdjacentHTML("beforeend", `<svg class=c width=360 height=130 viewBox="0 0 360 130" style="left:0;top:0;transform:translateZ(16px);margin-top:-232px" fill=none stroke="#ffcf7a" stroke-width=11 stroke-linejoin=round><path d="M24 122V16H72V92H112V16H152V92H192V16H232V92H272V16H312V92H340" style="filter:drop-shadow(0 0 7px ${COLOR})"/></svg>`);
+        solid(340, 392, 15, 46, "#736b7e", `repeating-linear-gradient(95deg, #ffffff10 0 1px, transparent 1px 5px), ${METAL}`, 16, etch("ESP32", "WI-FI · BLUETOOTH", "#3b3344", 84), "margin-top:72px");
+    },
+    riscv() {
+        traces(around(540, 540, 13)); shadow(540, 540);
+        solid(540, 540, 3, 26, "#4a3020", "linear-gradient(135deg, #8a5a3c, #50301f 60%, #6d452d)", 12);
+        for (const [x, y] of around(504, 504, 17)) flat(15, 15, 27, `border-radius:50%;background:${GOLD};margin:${y}px 0 0 ${x}px`);
+        solid(396, 396, 26, 38, "#8a6225", GOLD, 14); flat(340, 340, 39, "border-radius:8px;background:radial-gradient(#3a2414, #180d07);box-shadow:inset 0 10px 34px #000");
+        const wires = around(184, 184, 13).map(([x, y, a, b]) => `<path d="M${x} ${y}L${x * 1.72 + a * 6} ${y * 1.72 + b * 6}"/>`).join("");
+        board.insertAdjacentHTML("beforeend", `<svg class=c width=400 height=400 viewBox="-200 -200 400 400" style="left:0;top:0;transform:translateZ(43px)" stroke="#ffe2a0" stroke-width=2.4 fill=none>${wires}</svg>`);
+        const cells = Array.from({ length: 49 }, () => `<i style="background:hsl(${20 + random() * 40} 95% ${45 + random() * 30}% / ${.25 + random() * .6});grid-column:span ${1 + (random() * 2.2 | 0)}"></i>`).join("");
+        solid(196, 196, 39, 47, "#5b3512", "conic-gradient(from 30deg, #ffd27a, #ff8a3d, #ffe9b0, #ff9d5c, #ffd27a)", 3, `<div style="position:absolute;inset:7px;display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:3px">${cells}</div>${etch("RISC-V", "RV32 · RV64", "#fff", 47).replace("etch style=\"", "etch style=\"text-shadow:0 1px 10px #3a1604,0 0 5px #3a1604;")}`);
+    },
+    atmega328p() {
+        const pins = around(640, 200, 14, "ns"); traces(pins.map(([x, y, a, b]) => [x, y + b * 40, a, b])); shadow(680, 250);
+        for (const [x, y, , b] of pins) { flat(30, 30, 3, `border-radius:50%;background:${GOLD};margin:${(y + b * 30)}px 0 0 ${x}px`); solid(12, 9, 3, 44, "#8b8398", "#d9d3e0", 1, "", `margin:${(y + b * 30)}px 0 0 ${x}px`); solid(24, 34, 42, 48, "#8b8398", METAL, 2, "", `margin:${(y + b * 16)}px 0 0 ${x}px`); }
+        solid(676, 206, 26, 78, BLACK_SIDE, BLACK, 7, `<div style="position:absolute;left:-2px;top:76px;width:34px;height:54px;border-radius:0 30px 30px 0;background:#09060c"></div><div style="position:absolute;left:46px;bottom:22px;width:22px;height:22px;border-radius:50%;background:#0a070d"></div>` + etch("ATmega328P", "AVR · ARDUINO UNO · 2 KiB OF RAM", "#d8fff5", 76));
+    },
+    carla() {
+        document.documentElement.className = document.body.className = "banner";
+        document.body.style.background = "radial-gradient(760px 620px at 72% 46%, #ff408152, transparent), radial-gradient(900px 700px at 40% 110%, #9c27b066, transparent), #07040b";
+        document.body.insertAdjacentHTML("beforeend", `<div id=words><h1>Carla</h1><h2>A systems language that hides nothing from you.</h2><p>${["x86-64", "ARM", "RISC-V", "ESP32", "AVR", "Web"].join("<b>/</b>")}</p></div>`);
+        traces([...around(520, 520, 15), ...around(480, 480, 8, "ws")], 3.4); shadow(560, 560, 46); flat(700, 700, 2, `border-radius:50%;background:${COLOR}55;filter:blur(80px)`);
+        for (const [x, y, a, b] of around(520, 520, 15)) solid(a ? 44 : 17, b ? 44 : 17, 4, 11, "#8a6225", GOLD, 3, "", `margin:${y + b * 12}px 0 0 ${x + a * 12}px`);
+        solid(520, 520, 8, 60, BLACK_SIDE, BLACK, 26); flat(500, 500, 61, `border-radius:20px;border:3px solid ${COLOR};box-shadow:0 0 34px ${COLOR}, inset 0 0 60px ${COLOR}55`);
+        flat(440, 440, 61.5, "border-radius:14px;background:radial-gradient(#3a1230, #150b1b 75%)");
+        flat(300, 364, 62, `background:${COLOR};-webkit-mask:url(BAT) center/contain no-repeat;filter:blur(20px);opacity:.9`);
+        flat(300, 364, 63, `background:linear-gradient(150deg, #fff 35%, #ffb3cf);-webkit-mask:url(BAT) center/contain no-repeat`);
+    },
+    your_chip() {
+        traces(around(420, 420, 12)); flat(520, 520, 2, `border-radius:50%;background:${COLOR}40;filter:blur(70px)`);
+        for (let z = 6; z <= 96; z += 15) flat(420, 420, z, `border-radius:22px;border:${z === 96 ? 5 : 2}px ${z === 96 ? "solid" : "dashed"} ${COLOR}${z === 96 ? "" : "88"};background:${COLOR}${z === 96 ? "14" : "05"};box-shadow:0 0 ${z === 96 ? 46 : 12}px ${COLOR}77, inset 0 0 40px ${COLOR}22`);
+        for (const [x, y, a, b] of around(420, 420, 9)) flat(a ? 40 : 14, b ? 40 : 14, 8, `border-radius:4px;border:2px solid ${COLOR};margin:${(y + b * 24)}px 0 0 ${(x + a * 24)}px`);
+        flat(240, 292, 97, `background:linear-gradient(140deg, #fff, ${COLOR});-webkit-mask:url(BAT) center/contain no-repeat;filter:drop-shadow(0 0 22px ${COLOR})`);
+    },
+};
+draw[NAME]();
+board.style.transform = getComputedStyle(board).transform + ` scale3d(${Array(3).fill({ x86_64: .84, apple: .83, riscv: .85, carla: 1 }[NAME] ?? .93)})`;
+</script>

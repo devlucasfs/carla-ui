@@ -1,0 +1,54 @@
+-- What there is over the code of an example, to change it. `toy_of` gives the one of each example, or nil
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./person.crl");
+..@import("./json.crl");
+..@import("./factorial.crl");
+..@import("./status.crl");
+..@import("./machine.crl");
+..@import("./bits.crl");
+..@import("./morgana.crl");
+..@import("./runa.crl");
+..@import("./eva.crl");
+..@import("./sake.crl");
+..@import("./http.crl");
+..@import("./../live/http.crl");
+..@import("./../live/morgana.crl");
+..@import("./../live/runa.crl");
+..@import("./../live/eva.crl");
+..@import("./../live/sake.crl");
+
+extend Site {
+    Widget* toy_of = fn(self, int which) {
+        if which >= PROTOCOLS && which <= EVENTS : return self.*.http_toy(which);
+        switch which {
+            case PERSON:  self.*.person_toy()
+            case JSON:    self.*.json_toy()
+            case BIG:     self.*.factorial_toy()
+            case STATUS:  self.*.status_toy()
+            case MACHINE: self.*.machine_toy()
+            case BITS:    self.*.bits_toy()
+
+            case HELLO:       self.*.hello_toy()
+            case RECURSION:   self.*.recursion_toy()
+            case LOOP:        self.*.loop_toy()
+            case POINTER:     self.*.pointer_toy()
+            case PORT:        self.*.port_toy()
+            case CONDITION:   self.*.condition_toy()
+            case SCRIPT:      self.*.script_toy()
+            case HOST:        self.*.host_toy()
+            case TABLE:       self.*.table_toy()
+            case SERVER:      self.*.server_toy()
+            case MERGE:       self.*.merge_toy()
+            case TARGET_FILE: self.*.target_file_toy()
+            case CLEAN:       self.*.clean_toy()
+            case FROM_C:      self.*.from_c_toy()
+            case RUNNER:      self.*.runner_toy()
+            case MISSING:     self.*.missing_toy()
+            case OVERRIDE:    self.*.override_toy()
+            default:      nil as Widget*
+        }
+    }
+}

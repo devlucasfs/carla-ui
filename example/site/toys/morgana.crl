@@ -1,0 +1,89 @@
+-- The ones of Morgana: what a program has in its memory, step by step
+..@import("./../../../include.h.crl");
+..@import("./../site.crl");
+..@import("./../parts.crl");
+..@import("./../live.crl");
+..@import("./../live/morgana.crl");
+..@import("./frame.crl");
+..@import("./player.crl");
+..@import("./bits.crl");
+
+const BYTE_COLOR := 0xFF8AD8F0;
+
+-- A place of the memory, with its name
+Widget* slot = fn(c_strz name, Widget* value, bool lit) {
+    Column(mono(name, 13, BYTE_COLOR), value)::gap(6)::cross(.center)::pad(18, 12)::fill(PANEL)::border(if lit : ROSE else white(40), if lit : 2 else 1)::radius(9)::min_width(110)::cross(.center)::animate(150)
+}
+Widget* slot_number = fn(int n, bool known) { if known : Textf("%", n)::font(CODE_FONT)::size(26)::bold()::color(.white) else mono("?", 26, MUTED)::bold() }
+
+extend Site {
+    void hello_changed = fn(self, c_strz text) { self.*.repaint(HELLO); }
+    @for |name, which| in (|recursion_changed, RECURSION|, |loop_changed, LOOP|, |pointer_changed, POINTER|) { void $name = fn(self, int now) { self.*.rewind($which); self.*.repaint($which); } }
+
+    -- Each letter over its byte
+    Widget* hello_toy = fn(self) {
+        @destruct(self); @destruct(&morgana);
+        let text := message.text(); let bytes := Wrap()::gap(5); let digits := "0123456789abcdef";
+        for let i : 0..letters_of(text) + 1 {
+            let c := if i == letters_of(text) : 10 else .(text[i] as uint8) as int;
+            let letter := .[byte; 2] { text[i], 0 as byte }; let hex := .[byte; 3] { digits[c / 16], digits[c % 16], 0 as byte };
+            let shown := if c == 10 : "\\n" else if c == 32 || c > 126 : "" else ui_keep(&letter as c_strz);
+            bytes.add(Column(mono(shown, 15, WHITE)::height(20), mono(&hex as c_strz, 12, 0xFFF6BFD9))::gap(2)::cross(.center)::pad(7, 5)::fill(PANEL)::border(white(26), 1)::radius(6));
+        }
+        toy_frame("A text is only its bytes, and the kernel gets how many they are.", "Write something", ROSE, Column(TextField(&message, "Hello, Morgana!")::on_change(::Site.hello_changed, self)::max_width(420), bytes)::gap(16)::cross(.stretch))
+    }
+
+    -- The calls that wait for the one that is inside of them
+    Widget* recursion_toy = fn(self) {
+        @destruct(self); @destruct(&morgana);
+        let now := self.*.step_now(RECURSION); let calls := if now < depth : now + 1 else depth; let returned := if now < depth : 0 else now - depth + 1;
+        let stack := Column()::gap(6)::cross(.stretch);
+        for let i : 0..depth {
+            let n := depth - i; let there := i < calls; let done := i >= depth - returned;
+            if !there { stack.add(Box(nil as Widget*)::height(38)::radius(8)::border(white(14), 1)::key(i + 1)); continue; }
+            let line := Row(
+                Textf("factorial(%)", n)::font(CODE_FONT)::size(14)::bold()::color(.white), Spacer(),
+                if done : Textf("gives %", factorial_of(n))::font(CODE_FONT)::size(14)::bold()::color(0xFFFFB86C) else mono(if i == calls - 1 && returned == 0 : "runs" else "waits", 13, MUTED),
+            );
+            stack.add(Row(Box(nil as Widget*)::height(1)::width(i * if is_wide() : 26 else 10), Expanded(line.pad(14, 9)::radius(8)::fill(Alpha(ROSE, if done : 70 else 26))::border(if done : ROSE else white(40), 1)::animate(200)))::key(i + 1));
+        }
+        toy_frame("Each call waits for the one that it made.", "Press play", ROSE, Column(
+            Row(Textf("factorial(%)", depth)::font(CODE_FONT)::size(15)::bold()::color(.white)::width(126), Expanded(Slider(&depth, 1, 5)::on_change(::Site.recursion_changed, self)))::gap(12)::wide(),
+            stack, self.*.player_bar(RECURSION),
+        )::gap(16)::cross(.stretch))
+    }
+
+    Widget* loop_toy = fn(self) {
+        @destruct(self); @destruct(&morgana);
+        let now := self.*.step_now(LOOP); let added := Wrap()::gap(5);
+        for let i : 1..limit + 1 { added.add(Box(Textf("%", i)::font(CODE_FONT)::size(13)::color(if i <= now : WHITE else MUTED))::place(.center)::width(34)::height(30)::radius(7)::fill(Alpha(ROSE, if i <= now : 90 else 0))::border(if i == now : WHITE else white(36), 1)::animate(150)); }
+        toy_frame("Two slots change, and nothing else.", "Press play", ROSE, Column(
+            Row(Textf("up to %", limit)::font(CODE_FONT)::size(15)::bold()::color(.white)::width(100), Expanded(Slider(&limit, 1, 20)::on_change(::Site.loop_changed, self)))::gap(12)::wide(),
+            Row(slot("i", slot_number(now + 1, true), false), slot("total", slot_number(now * .(now + 1) / 2, true), now > 0))::gap(10), added,
+            self.*.player_bar(LOOP),
+        )::gap(16)::cross(.stretch))
+    }
+
+    Widget* pointer_toy = fn(self) {
+        @destruct(self); @destruct(&morgana);
+        let now := self.*.step_now(POINTER);
+        let memory := Wrap(
+            slot("counter", slot_number(if now >= 5 : first + 1 else first, now >= 1), now == 1 || now == 5), Icon(if now >= 2 : IconName.arrow_back else IconName.remove)::color(if now >= 2 : ROSE else Alpha(MUTED, 70))::width(30)::height(30),
+            slot("p", mono(if now >= 2 : "&counter" else "?", 18, if now >= 2 : 0xFFE05CFF else MUTED)::bold()::height(35), now == 2), slot("v", slot_number(first, now >= 3), now == 3), slot("v2", slot_number(first + 1, now >= 4), now == 4),
+        )::gap(10)::cross(.center);
+        toy_frame("`increment` gets where the number is, and not the number.", "Press play", ROSE, Column(
+            Row(mono("it starts with", 14, MUTED), Number(&first, 0, 200)::on_change(::Site.pointer_changed, self))::gap(12), memory, self.*.player_bar(POINTER),
+        )::gap(16)::cross(.stretch))
+    }
+
+    void choose_pin = fn(self, int which) { @destruct(self); @destruct(&morgana); if pin == which { pin_on = !pin_on; } else { pin = which; pin_on = true; } self.*.repaint(PORT); }
+    Widget* port_toy = fn(self) {
+        @destruct(self); @destruct(&morgana);
+        let pins := Row()::gap(if is_wide() : 12 else 6);
+        for let k : 0..6 {
+            let i := 5 - k; let chosen := pin == i;
+            pins.add(Column(led(chosen && pin_on, 40), Textf("%", 8 + i)::font(CODE_FONT)::size(13)::bold()::color(if chosen : WHITE else MUTED), Textf("bit %", i)::size(11)::color(MUTED))::gap(4)::cross(.center)::pad(6, 8)::radius(9)::border(if chosen : ROSE else white(20), 1)::on_tap(::Site.choose_pin, self)::value(i));
+        }
+        toy_frame("An instruction changes one bit, and the others stay as they are.", "Touch a pin, and again", ROSE, pins)
+    }
+}
