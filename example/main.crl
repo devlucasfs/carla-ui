@@ -1,0 +1,108 @@
+-- A list of tasks. carla build && ./target/x86_64-linux/native-bin/bin
+..@import("./../include.h.crl");
+..@import("containers");
+
+using Task = |int `id:"id"`, heap_string `id:"title"`, bool `id:"done"`|;
+VEC(Tasks, Task)
+
+const SHOW_ALL  := 0;
+const SHOW_TODO := 1;
+const SHOW_DONE := 2;
+
+using App = |
+    Tasks `id:"tasks"`,
+    Field `id:"typing"`,
+    int   `id:"next_id"`,
+    int   `id:"shown"`,
+    bool  `id:"dark"`,
+    bool  `id:"asking"`
+|;
+
+extend App {
+    App init = fn() { return Tasks.init(), Field.init(), 1, SHOW_ALL, false, false; }
+    Task* task = fn(self, int i) { @destruct(self); let list := &tasks; list->0.* + i }
+
+    void add_task = fn(self) {
+        @destruct(self);
+        if typing.is_empty() : return;
+        tasks.push(Task { next_id, typing.text()::copy(), false });
+        next_id += 1;
+        typing.clear();
+    }
+
+    void remove_at = fn(self, int i) {
+        @destruct(self);
+        let one := self.*.task(i);
+        { @destruct(one); title.deinit(); }
+        tasks.remove(i as ulong);
+    }
+
+    void remove = fn(self, int which) {
+        @destruct(self);
+        for let i : 0..tasks.size() as int {
+            @destruct(self.*.task(i));
+            if id == which { self.*.remove_at(i); Notice("One task less"); return; }
+        }
+    }
+
+    void clean = fn(self) {
+        @destruct(self);
+        let i := tasks.size() as int;
+        while i > 0 { i -= 1; @destruct(self.*.task(i)); if done { self.*.remove_at(i); } }
+        asking = false;
+    }
+
+    void recolor = fn(self) { @destruct(self); Theme(TEAL, if dark : DARK else LIGHT); }
+
+    int left = fn(self) {
+        @destruct(self);
+        let n := 0;
+        for let i : 0..tasks.size() as int { @destruct(self.*.task(i)); if !done { n++; } }
+        n
+    }
+
+    Widget* row = fn(self, Task* task) {
+        @destruct(task);
+        Card(Row(
+            Expanded(Checkbox(title.as_cstr(), &done)),
+            Button("Remove", ::App.remove, self)::value(id)::flat(),
+        ))::pad(16, 8, 8, 8)::wide()::key(id)
+    }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        let list := Column()::gap(8); let seen := 0; let count := tasks.size() as int;
+        for let i : 0..count {
+            let one := self.*.task(i);
+            @destruct(one);
+            if shown == SHOW_ALL || .(shown == SHOW_DONE) == done { list.add(self.*.row(one)); seen++; }
+        }
+        let todo := self.*.left();
+
+        let page := Scaffold("Tasks",
+            Column(
+                Row(
+                    Expanded(TextField(&typing, "What needs to be done?")::on_submit(::App.add_task, self)),
+                    Button("Add", ::App.add_task, self)::disabled(typing.is_empty()),
+                )::gap(8),
+                Row(Tabs(&shown, "All", "To do", "Done"), Spacer(), Textf("% left", todo)::color(Faint())),
+                Expanded(if seen > 0 : Scroll(list) else Center(Text("Nothing here")::color(Faint()))),
+                if todo < count : Text("Clean the ones that are done")::color(Primary())::pad(12, 8)::radius(8)::sets(&asking, true) else nil as Widget*,
+            )::gap(12)::pad(20)::cross(STRETCH),
+            Switch("Dark", &dark)::on_change(::App.recolor, self),
+        );
+        Dialog(page, &asking, Column(
+            Text("Clean the list?")::size(18)::bold(),
+            Textf("% tasks go away.", count - todo)::color(Faint()),
+            Row(Text("Cancel")::color(Primary())::bold()::pad(16, 10)::radius(20)::sets(&asking, false), Button("Clean", ::App.clean, self)::danger())::gap(8),
+        )::gap(14))
+    }
+}
+
+@_start
+int main = fn() {
+    let app := App.init();
+    app.recolor();
+    RunApp("Tasks", 520, 600, ::App.build, &app);
+    0
+}

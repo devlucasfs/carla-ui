@@ -1,0 +1,13 @@
+-- See browser.crl
+..@import("./browser.crl");
+..@import("./../../include.h.crl");
+
+@_start
+int main = fn() {
+    Theme(TEAL, SYSTEM);
+    KeepWeb("carla-browser");
+    let browser := Browser.init();
+    browser.start_up("");
+    RunWindows();
+    0
+}

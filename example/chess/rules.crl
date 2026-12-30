@@ -1,0 +1,338 @@
+-- The rules of chess, and somebody to play against. Nothing here knows about the window.
+--
+-- A position is 72 bytes: the 64 squares, from a8 to h1, and then who plays (0 white, 8 black), who can still castle
+-- (1 K, 2 Q, 4 k, 8 q), the square of the en passant (64: none), and the moves without a capture or a pawn.
+-- A piece is its kind (1 pawn, 2 knight, 3 bishop, 4 rook, 5 queen, 6 king), plus 8 when it is black.
+-- A move is from + to * 64 + promotion * 4096.
+
+@outside { ..@import("memory"); ..@import("mem"); ..@import("text"); ..@import("clock"); }
+
+our const POSITION := 72;
+our const SIDE     := 64;
+our const CASTLE   := 65;
+our const PASSANT  := 66;
+our const QUIET    := 67;
+
+-- "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+void chess_read = fn(byte* to, c_strz fen) {
+    mem_fill(to, 0 as byte, POSITION as ulong);
+    let i := 0; let at := 0; let letters := " PNBRQK";
+    while fen[i] != 32 {
+        let one := fen[i] as int;
+        if one >= 49 && one <= 56 { at += one - 48; }
+        else if one != 47 {
+            let kind := 1;
+            while letters[kind] as int != .(one & 95) { kind++; }
+            to[at] = .(if one >= 97 : kind + 8 else kind) as byte;
+            at++;
+        }
+        i++;
+    }
+    to[SIDE] = .(if fen[i + 1] == 119 : 0 else 8) as byte;
+    i += 3;
+    while fen[i] != 32 {
+        let bit := { int -> switch fen[i] as int { case 75: 1  case 81: 2  case 107: 4  case 113: 8  default: 0 } };
+        to[CASTLE] = .(to[CASTLE] as int + bit) as byte;
+        i++;
+    }
+    i++;
+    to[PASSANT] = 64 as byte;
+    if fen[i] != 45 { to[PASSANT] = .(.(56 - fen[i + 1] as int) * 8 + fen[i] as int - 97) as byte; }
+}
+void chess_start = fn(byte* to) { chess_read(to, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"); }
+
+-- Is a piece of `by` looking at this square?
+bool chess_attacked = fn(byte* board, int square, int by) {
+    let x := square % 8; let y := square / 8;
+    let row := if by == 0 : y + 1 else y - 1;                   -- where a pawn that takes here is
+    if row >= 0 && row < 8 {
+        if x > 0 && board[row * 8 + x - 1] as int == by + 1 : return true;
+        if x < 7 && board[row * 8 + x + 1] as int == by + 1 : return true;
+    }
+    let jumps := .[int; 16] { 1, 2, 2, 1, 2, -1, 1, -2, -1, -2, -2, -1, -2, 1, -1, 2 };
+    let ways  := .[int; 16] { 1, 0, -1, 0, 0, 1, 0, -1, 1, 1, 1, -1, -1, 1, -1, -1 };
+    let i := 0;
+    while i < 8 {
+        let to_x := x + jumps[i * 2]; let to_y := y + jumps[i * 2 + 1];
+        if to_x >= 0 && to_x < 8 && to_y >= 0 && to_y < 8 { if board[to_y * 8 + to_x] as int == by + 2 { return true; } }
+        let step := 1;
+        while true {
+            let far_x := x + ways[i * 2] * step; let far_y := y + ways[i * 2 + 1] * step;
+            if far_x < 0 || far_x > 7 || far_y < 0 || far_y > 7 : break;
+            let piece := board[far_y * 8 + far_x] as int;
+            if piece != 0 {
+                let kind := piece & 7;
+                if .(piece & 8) == by && .(kind == 5 || kind == 6 && step == 1 || kind == 4 && i < 4 || kind == 3 && i >= 4) : return true;
+                break;
+            }
+            step++;
+        }
+        i++;
+    }
+    false
+}
+
+int chess_king = fn(byte* board, int side) { let i := 0; while i < 64 && board[i] as int != side + 6 { i++; } i }
+bool chess_check = fn(byte* board, int side) { chess_attacked(board, chess_king(board, side), 8 - side) }
+
+int chess_rights = fn(int square) {
+    switch square { case 56: 2  case 63: 1  case 60: 3  case 0: 8  case 7: 4  case 4: 12  default: 0 }
+}
+
+void chess_play = fn(byte* board, int move) {
+    let from := move & 63; let to := move >> 6 & 63; let up := move >> 12;
+    let piece := board[from] as int; let kind := piece & 7; let side := piece & 8;
+    let quiet := board[QUIET] as int;
+    board[QUIET] = .(if kind == 1 || board[to] != 0 : 0 else if quiet < 120 : quiet + 1 else quiet) as byte;
+    if kind == 1 && to == board[PASSANT] as int { board[from / 8 * 8 + to % 8] = 0 as byte; }
+    board[to] = .(if up != 0 : side + up else piece) as byte;
+    board[from] = 0 as byte;
+    if kind == 6 && to - from == 2 { board[to - 1] = board[to + 1]; board[to + 1] = 0 as byte; }
+    if kind == 6 && from - to == 2 { board[to + 1] = board[to - 2]; board[to - 2] = 0 as byte; }
+    let lost := chess_rights(from) | chess_rights(to);
+    board[CASTLE] = .(board[CASTLE] as int & .(15 - lost)) as byte;
+    board[PASSANT] = 64 as byte;
+    -- only when somebody can take it, so that two positions that are the same look the same
+    if kind == 1 && .(to - from == 16 || from - to == 16) {
+        let x := to % 8; let enemy := 9 - side;
+        if x > 0 && board[to - 1] as int == enemy || x < 7 && board[to + 1] as int == enemy { board[PASSANT] = .(.(from + to) / 2) as byte; }
+    }
+    board[SIDE] = .(8 - side) as byte;
+}
+
+-- All the moves that don't leave the king to be taken, in `list` (that has room for 256): how many. With `takes` only
+-- the captures and the promotions.
+int chess_moves = fn(byte* board, int* list, bool takes) {
+    let side := board[SIDE] as int; let n := 0; let from := 0;
+    let jumps := .[int; 16] { 1, 2, 2, 1, 2, -1, 1, -2, -1, -2, -2, -1, -2, 1, -1, 2 };
+    let ways  := .[int; 16] { 1, 0, -1, 0, 0, 1, 0, -1, 1, 1, 1, -1, -1, 1, -1, -1 };
+    while from < 64 {
+        let piece := board[from] as int; let kind := piece & 7; let x := from % 8; let y := from / 8;
+        if piece == 0 || .(piece & 8) != side { from++; continue; }
+        if kind == 1 {
+            let ahead := if side == 0 : -8 else 8; let last := y == .(if side == 0 : 1 else 6); let first := y == .(if side == 0 : 6 else 1);
+            let turn := 0;
+            while turn < 3 {
+                let to := from + ahead + turn - 1; let good := false;
+                if turn == 1 { good = board[to] == 0 && .(!takes || last); }
+                else if x + turn - 1 >= 0 && x + turn - 1 < 8 {
+                    let other := board[to] as int;
+                    good = other != 0 && .(other & 8) != side || to == board[PASSANT] as int;
+                }
+                if good {
+                    if last { let up := 5; while up > 1 { list[n] = from + to * 64 + up * 4096; n++; up -= 1; } }
+                    else { list[n] = from + to * 64; n++; }
+                }
+                if turn == 1 && first && !takes { if board[to] == 0 && board[to + ahead] == 0 { list[n] = from + .(to + ahead) * 64; n++; } }
+                turn++;
+            }
+        } else {
+            let i := if kind == 3 : 4 else 0; let end := if kind == 4 : 4 else 8;
+            while i < end {
+                let step := 1;
+                while true {
+                    let to_x := x + step * .(if kind == 2 : jumps[i * 2] else ways[i * 2]); let to_y := y + step * .(if kind == 2 : jumps[i * 2 + 1] else ways[i * 2 + 1]);
+                    if to_x < 0 || to_x > 7 || to_y < 0 || to_y > 7 : break;
+                    let to := to_y * 8 + to_x; let other := board[to] as int;
+                    if other != 0 && .(other & 8) == side : break;
+                    if other != 0 || !takes { list[n] = from + to * 64; n++; }
+                    if other != 0 || kind == 2 || kind == 6 : break;
+                    step++;
+                }
+                i++;
+            }
+            if kind == 6 && !takes {
+                let rights := board[CASTLE] as int >> .(if side == 0 : 0 else 2); let enemy := 8 - side;
+                if .(rights & 3) != 0 && !chess_attacked(board, from, enemy) {
+                    if .(rights & 1) != 0 && board[from + 1] == 0 && board[from + 2] == 0 {
+                        if !chess_attacked(board, from + 1, enemy) { list[n] = from + .(from + 2) * 64; n++; }
+                    }
+                    if .(rights & 2) != 0 && board[from - 1] == 0 && board[from - 2] == 0 && board[from - 3] == 0 {
+                        if !chess_attacked(board, from - 1, enemy) { list[n] = from + .(from - 2) * 64; n++; }
+                    }
+                }
+            }
+        }
+        from++;
+    }
+    let good := 0; let i := 0; let room := .[byte; 72] { :: }; let next := &room as byte*;
+    while i < n {
+        mem_copy(next, board, POSITION as ulong);
+        chess_play(next, list[i]);
+        if !chess_check(next, side) { list[good] = list[i]; good++; }
+        i++;
+    }
+    good
+}
+
+-- How many games of `deep` moves there are: the known numbers show that the rules are right
+int chess_count = fn(byte* board, int deep) {
+    let room := .[int; 256] { :: }; let list := &room as int*; let n := chess_moves(board, list, false);
+    if deep == 1 : return n;
+    let own := .[byte; 72] { :: }; let next := &own as byte*; let all := 0; let i := 0;
+    while i < n {
+        mem_copy(next, board, POSITION as ulong);
+        chess_play(next, list[i]);
+        all += chess_count(next, deep - 1);
+        i++;
+    }
+    all
+}
+
+-- Nobody can win with a king alone, or with only one bishop or knight more
+bool chess_too_few = fn(byte* board) {
+    let i := 0; let small := 0;
+    while i < 64 {
+        let kind := board[i] as int & 7;
+        if kind == 1 || kind == 4 || kind == 5 : return false;
+        if kind == 2 || kind == 3 { small++; }
+        i++;
+    }
+    small < 2
+}
+
+-- "Nbxd7+", as in the books. At most 15 letters and the NUL.
+void chess_name = fn(byte* board, int move, byte* to) {
+    let from := move & 63; let end := move >> 6 & 63; let up := move >> 12; let kind := board[from] as int & 7; let n := 0;
+    let letters := " PNBRQK"; let room := .[int; 256] { :: }; let list := &room as int*;
+    if kind == 6 && .(end - from == 2 || from - end == 2) {
+        mem_copy(to, "O-O-O" as byte*, 5 as ulong);
+        n = if end > from : 3 else 5;
+    } else {
+        let takes := board[end] != 0 || kind == 1 && end % 8 != from % 8;
+        if kind != 1 {
+            to[n] = letters[kind]; n++;
+            -- another one of the same kind that could go there
+            let count := chess_moves(board, list, false); let i := 0; let twin := false; let file := false; let row := false;
+            while i < count {
+                let other := list[i] & 63;
+                if other != from && .(list[i] >> 6 & 63) == end && board[other] == board[from] {
+                    twin = true;
+                    if other % 8 == from % 8 { file = true; }
+                    if other / 8 == from / 8 { row = true; }
+                }
+                i++;
+            }
+            if twin && .(!file || row) { to[n] = .(97 + from % 8) as byte; n++; }
+            if file { to[n] = .(56 - from / 8) as byte; n++; }
+        } else if takes { to[n] = .(97 + from % 8) as byte; n++; }
+        if takes { to[n] = 120 as byte; n++; }
+        to[n] = .(97 + end % 8) as byte; to[n + 1] = .(56 - end / 8) as byte; n += 2;
+        if up != 0 { to[n] = 61 as byte; to[n + 1] = letters[up]; n += 2; }
+    }
+    let own := .[byte; 72] { :: }; let next := &own as byte*;
+    mem_copy(next, board, POSITION as ulong);
+    chess_play(next, move);
+    if chess_check(next, next[SIDE] as int) { to[n] = .(if chess_moves(next, list, false) == 0 : 35 else 43) as byte; n++; }
+    to[n] = 0 as byte;
+}
+
+-- ------------------------------------------------------------------------------- the other player
+
+int chess_worth = fn(int kind) { switch kind { case 1: 100  case 2: 320  case 3: 330  case 4: 500  case 5: 900  default: 0 } }
+
+-- For who plays now, in hundredths of a pawn
+int chess_score = fn(byte* board) {
+    let all := 0; let i := 0; let heavy := 0;
+    while i < 64 { let kind := board[i] as int & 7; if kind == 4 || kind == 5 { heavy += chess_worth(kind); } i++; }
+    i = 0;
+    while i < 64 {
+        let piece := board[i] as int;
+        if piece != 0 {
+            let kind := piece & 7; let x := i % 8; let y := if piece < 8 : 7 - i / 8 else i / 8;       -- 0 is its own side
+            let side_x := if x < 4 : x else 7 - x; let side_y := if y < 4 : y else 7 - y; let middle := side_x + side_y;     -- 0 to 6
+            let good := { int ->
+                switch kind {
+                    case 1: y * y * 2 + .(if side_x == 3 && y >= 3 : 20 else if side_x == 3 && y == 1 : -15 else 0)
+                    case 2: middle * 10 - 40
+                    case 3: middle * 4 - 10 + .(if y == 0 : -10 else 0)
+                    case 4: .(if y == 6 : 20 else 0) + .(if y == 0 && side_x == 3 : 8 else 0)
+                    case 5: middle * 2 - 5
+                    default: if heavy > 1500 : .(if y == 0 : 20 else -30 * y) - side_x * 12 else middle * 10 - 30
+                }
+            };
+            let worth := chess_worth(kind) + good;
+            if piece < 8 { all += worth; } else { all -= worth; }
+        }
+        i++;
+    }
+    if board[SIDE] == 0 : all else -all
+}
+
+-- The best of `list` from `i` on goes to `i`: a good capture first makes the search much smaller
+void chess_first = fn(byte* board, int* list, int n, int i) {
+    let best := i; let top := -1; let k := i;
+    while k < n {
+        let move := list[k]; let taken := board[move >> 6 & 63] as int & 7;
+        let worth := chess_worth(move >> 12) + .(if taken != 0 : 1000 + chess_worth(taken) * 10 - chess_worth(board[move & 63] as int & 7) / 10 else 0);
+        if worth > top { top = worth; best = k; }
+        k++;
+    }
+    let was := list[i]; list[i] = list[best]; list[best] = was;
+}
+
+using ChessSearch = |int64, bool, int|;         -- until when, the time ended, how many positions
+
+int chess_search = fn(ChessSearch* search, byte* board, int deep, int ply, int low, int high) {
+    search->2.* += 1;
+    if .(search->2.* & 1023) == 0 && clock_ns() > search->0.* { search->1.* = true; }
+    if search->1.* : return 0;
+    let room := .[int; 256] { :: }; let list := &room as int*; let best := low; let n := 0;
+    let check := chess_check(board, board[SIDE] as int);
+    let calm := deep <= 0 && !check || ply > 40;                -- at the end only the captures, until there is none
+    if calm {
+        let now := chess_score(board);
+        if now >= high || ply > 40 : return now;
+        if now > best { best = now; }
+        n = chess_moves(board, list, true);
+    } else {
+        if board[QUIET] >= 100 || chess_too_few(board) : return 0;
+        n = chess_moves(board, list, false);
+        if n == 0 : return if check : ply - 100000 else 0;
+    }
+    let own := .[byte; 72] { :: }; let next := &own as byte*; let i := 0;
+    while i < n {
+        chess_first(board, list, n, i);
+        mem_copy(next, board, POSITION as ulong);
+        chess_play(next, list[i]);
+        let score := -chess_search(search, next, deep - 1, ply + 1, -high, -best);
+        if search->1.* : return 0;
+        if score > best { best = score; }
+        if best >= high : return best;
+        i++;
+    }
+    best
+}
+
+-- What to play, or -1 when there is no move. `before` has the `count` positions of the game, to not repeat them.
+int chess_think = fn(byte* board, int deep, int ms, byte* before, int count) {
+    let room := .[int; 256] { :: }; let list := &room as int*; let n := chess_moves(board, list, false);
+    if n == 0 : return -1;
+    let search := ChessSearch { clock_ns() + .(ms as int64) * 1000000, false, 0 }; let state := &search;
+    let own := .[byte; 72] { :: }; let next := &own as byte*; let level := 1; let answer := list[0];
+    let i := 0;
+    while i < n { chess_first(board, list, n, i); i++; }
+    answer = list[0];
+    while level <= deep && !.(state->1.*) {
+        let best := -1000000; let found := 0; i = 0;
+        while i < n {
+            mem_copy(next, board, POSITION as ulong);
+            chess_play(next, list[i]);
+            let score := 0; let k := 0; let seen := false;
+            while k < count && !seen { seen = mem_same(before + k * POSITION, next, 67 as ulong); k++; }
+            if !seen { score = -chess_search(state, next, level - 1, 1, -1000000, -best); }
+            if state->1.* : break;
+            if score > best { best = score; found = i; }
+            i++;
+        }
+        -- what was the best goes first in the next level, and it also holds when the time ends in the middle
+        if best > -1000000 {
+            answer = list[found];
+            let k := found; while k > 0 { list[k] = list[k - 1]; k -= 1; }
+            list[0] = answer;
+        }
+        if best > 90000 : break;
+        level++;
+    }
+    answer
+}

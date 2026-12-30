@@ -1,0 +1,332 @@
+-- A web browser: tabs, favorites, history, search in the page, zoom, downloads and full screen.
+--
+--     carla build -m example/browser/main.crl && ./target/x86_64-linux/native-bin/bin
+--
+-- The pages are of Chromium (qt6-webengine), and all the rest is a tree of widgets.
+..@import("./../../include.h.crl");
+..@import("containers");
+..@import("text");
+..@import("files");
+
+const SEARCH := "https://duckduckgo.com/?q=";
+
+-- The page doesn't move when the list of tabs grows, so it is in a place of its own
+using Tab = |Web* `id:"web"`, int `id:"number"`, bool `id:"empty"`|;
+using Place = |heap_string `id:"url"`, heap_string `id:"title"`|;
+VEC(TabList, Tab)
+VEC(Places, Place)
+
+our const SEE_PAGES   := 0;
+our const SEE_HISTORY := 1;
+
+using Browser = |
+    TabList `id:"tabs"`,
+    int     `id:"current"`,
+    int     `id:"next_number"`,
+    Field   `id:"address"`,
+    bool    `id:"typing"`,                      -- the address is of who writes, and not of the page
+    Places  `id:"favorites"`,
+    Places  `id:"history"`,
+    int     `id:"seeing"`,
+    bool    `id:"finding"`,
+    Field   `id:"wanted"`,
+    bool    `id:"cleaning"`,
+    Window* `id:"window"`
+|;
+
+-- ------------------------------------------------------------------------------- texts
+
+-- What isn't an address is searched
+bool is_address = fn(string text) {
+    if text.contains(" ") : return false;
+    @for start in ("http://", "https://", "file://", "/", "localhost") { if text.starts_with($start) : return true; }
+    let host := text.before("/"); let dot := host.last_index_of(46 as byte);
+    dot > 0 && dot + 1 < host.size()
+}
+heap_string address_of_text = fn(c_strz raw) {
+    let text := raw.trimmed();
+    if is_address(text) : return text.copy();
+    let out := text_buf.init(256 as ulong); let bytes := text.data(); let hex := "0123456789ABCDEF";
+    out.push(SEARCH);
+    for let i : 0..text.size() as int {
+        let one := bytes[i] as uint8 as int; let low := one | 32;
+        if low >= 97 && low <= 122 || one >= 48 && one <= 57 { out.push(one as byte); }
+        else { out.push("%"); out.push(hex[one / 16]); out.push(hex[one % 16]); }
+    }
+    return out.finish();
+}
+c_strz host_of = fn(c_strz url) {
+    let rest := if url.contains("://") : url.after("://") else url.view(); let host := rest.before("/");
+    if host.starts_with("www.") { host = host.skip(4 as ulong); }
+    let own := ui_take(host.size() + 1); mem_copy(own, host.data(), host.size());
+    own as c_strz
+}
+
+-- ------------------------------------------------------------------------------- what stays in the disk: a line has the address, a tab and the title
+
+heap_string file_of = fn(c_strz name) { let folder := DataFolder("carla-browser"); let path := folder.plus("/"); let all := path.plus(name); path.deinit(); all }
+
+extend Places {
+    void read = fn(self, c_strz name) {
+        let path := file_of(name);
+        if var text, ok := read_file(path); true {
+            if ok {
+                let lines := text.lines(); let line := text.view();
+                while lines.next(&line) { if line.contains("\t") { let url := line.before("\t"); let title := line.after("\t"); self.*.push(Place { url.copy(), title.copy() }); } }
+            }
+            text.deinit();
+        }
+        path.deinit();
+    }
+    void write = fn(self, c_strz name) {
+        let out := text_buf.init(4096 as ulong); let path := file_of(name); let count := self.*.size() as int;
+        let first := if count > 2000 : count - 2000 else 0;
+        for let i : first..count { let one := self.*.at(i as ulong); let place := &one; @destruct(place); out.push(url); out.push("\t"); out.push(title); out.push("\n"); }
+        let text := out.finish();
+        -- a new file that takes the place of the old one: half of a file never stays
+        let next := path.plus(".new");
+        if write_file(next, text) { _ = rename_file(next, path); }
+        next.deinit(); text.deinit(); path.deinit();
+    }
+    int find = fn(self, c_strz address) {
+        for let i : 0..self.*.size() as int { let one := self.*.at(i as ulong); let place := &one; @destruct(place); if url.equals(address) { return i; } }
+        -1
+    }
+    -- A line break or a tab in a title would be another line of the file
+    void add = fn(self, c_strz address, c_strz name) {
+        let clean := name.copy(); let bytes := clean.data();
+        for let i : 0..clean.size() as int { if bytes[i] as uint8 < 32 { bytes[i] = 32 as byte; } }
+        self.*.push(Place { address.copy(), clean });
+    }
+    void forget = fn(self, int i) { let one := self.*.at(i as ulong); let place := &one; @destruct(place); url.deinit(); title.deinit(); self.*.remove(i as ulong); }
+}
+
+-- ------------------------------------------------------------------------------- the browser
+
+extend Browser {
+    Browser init = fn() { return TabList.init(), 0, 1, Field.init(), false, Places.init(), Places.init(), SEE_PAGES, false, Field.init(), false, nil as Window*; }
+
+    Tab* tab = fn(self, int i) { @destruct(self); let list := &tabs; list->0.* + i }
+    Web* page = fn(self) { @destruct(self); @destruct(self.*.tab(current)); web }
+
+    -- With "" it is the first page, that isn't of the web
+    void open = fn(self, c_strz url) {
+        @destruct(self);
+        let web := alloc(@sizeof(Web) as ulong) as Web*;
+        web.* = Web.init();
+        if url[0] != 0 { web.*.go(url); }
+        tabs.push(Tab { web, next_number, url[0] == 0 });
+        next_number++;
+        self.*.pick(tabs.size() as int - 1);
+    }
+    void open_new = fn(self) { self.*.open(""); }
+    void pick = fn(self, int i) {
+        @destruct(self);
+        current = i; typing = false; finding = false; seeing = SEE_PAGES;
+        address.set(self.*.page().*.url());
+    }
+    void next_tab = fn(self) { @destruct(self); self.*.pick(.(current + 1) % tabs.size() as int); }
+
+    -- The last one takes the window with it
+    void close = fn(self, int i) {
+        @destruct(self);
+        if tabs.size() == 1 { window.close(); return; }
+        tabs.remove(i as ulong);                -- its `Web` stays until the program ends: the tree of now still points to it
+        self.*.pick(if current > i || current == tabs.size() as int : current - 1 else current);
+    }
+    void close_this = fn(self) { @destruct(self); self.*.close(current); }
+
+    void go_to = fn(self, c_strz url) {
+        @destruct(self);
+        @destruct(self.*.tab(current));
+        empty = false; typing = false; seeing = SEE_PAGES;
+        web.*.go(url); address.set(url);
+    }
+    void go = fn(self) {
+        @destruct(self);
+        if address.is_empty() : return;
+        let url := address_of_text(address.text());
+        self.*.go_to(url.as_cstr());
+        url.deinit();
+    }
+    void typed = fn(self, c_strz text) { @destruct(self); typing = true; }
+
+    void back = fn(self) { self.*.page().*.back(); }
+    void forward = fn(self) { self.*.page().*.forward(); }
+    void reload = fn(self) { let web := self.*.page(); if web.*.is_loading() { web.*.stop(); } else { web.*.reload(); } }
+    void write_address = fn(self) { _ = FocusOn("Search, or an address"); }
+    void home = fn(self) { @destruct(self); @destruct(self.*.tab(current)); empty = true; seeing = SEE_PAGES; web.*.stop(); address.clear(); }
+    void bigger = fn(self) { let web := self.*.page(); web.*.set_zoom(web.*.zoom() + 10); }
+    void smaller = fn(self) { let web := self.*.page(); web.*.set_zoom(web.*.zoom() - 10); }
+    void normal = fn(self) { self.*.page().*.set_zoom(100); }
+
+    void find_start = fn(self) { @destruct(self); finding = true; }
+    void find_end = fn(self) { @destruct(self); finding = false; self.*.page().*.find(""); }
+    void find_next = fn(self) { @destruct(self); self.*.page().*.find(wanted.text()); }
+    void find_before = fn(self) { @destruct(self); self.*.page().*.find_before(wanted.text()); }
+    void find_typed = fn(self, c_strz text) { self.*.page().*.find(text); }
+
+    void favorite = fn(self) {
+        @destruct(self);
+        let web := self.*.page(); let i := favorites.find(web.*.url());
+        if i >= 0 { favorites.forget(i); Notice("Not a favorite anymore"); }
+        else { favorites.add(web.*.url(), web.*.title()); Notice("It is a favorite now"); }
+        favorites.write("favorites.txt");
+    }
+    void open_favorite = fn(self, int i) { @destruct(self); let one := favorites.at(i as ulong); let place := &one; @destruct(place); self.*.go_to(url.as_cstr()); }
+    void open_history = fn(self, int i) { @destruct(self); let one := history.at(history.size() - 1 - i as ulong); let place := &one; @destruct(place); self.*.go_to(url.as_cstr()); }
+    void clean_history = fn(self) {
+        @destruct(self);
+        while history.size() > 0 { history.forget(history.size() as int - 1); }
+        history.write("history.txt"); cleaning = false;
+    }
+
+    -- A page that has its title goes to the history, once in a row
+    void remember = fn(self) {
+        @destruct(self);
+        for let i : 0..tabs.size() as int {
+            @destruct(self.*.tab(i));
+            let now := web.*.url();
+            if empty || web.*.is_loading() || web.*.title()[0] == 0 || !now.starts_with("http") : continue;
+            let known := false; let k := history.size() as int - 1; let oldest := k - 20;
+            while k >= 0 && k > oldest && !known { let one := history.at(k as ulong); let place := &one; @destruct(place); known = url.equals(now); k -= 1; }
+            if !known { history.add(now, web.*.title()); history.write("history.txt"); }
+        }
+    }
+
+    void menu = fn(self, int which) {
+        @destruct(self);
+        switch which {
+            case 0: self.*.open_new();
+            case 1: seeing = SEE_HISTORY;
+            case 2: self.*.find_start();
+            case 4: self.*.bigger();
+            case 5: self.*.smaller();
+            case 6: self.*.normal();
+            case 8: OpenOut(self.*.page().*.url());
+            case 9: SetClipboard(self.*.page().*.url());
+            default: { }
+        }
+    }
+
+    -- --------------------------------------------------------------------------- the window
+
+    Widget* tab_row = fn(self) {
+        @destruct(self);
+        let row := Row()::gap(4)::pad(8, 6, 8, 0); let count := tabs.size() as int;
+        for let i : 0..count {
+            @destruct(self.*.tab(i));
+            let name := if empty : "New tab" else if web.*.title()[0] != 0 : web.*.title() else web.*.url();
+            let one := Box(Row(
+                if web.*.is_loading() && !empty : Spinner()::width(16)::height(16) else Icon(if empty : "home" else "globe")::width(16)::height(16)::color(Faint()),
+                Expanded(Text(name)::color(if i == current : Ink() else Faint())::height(20)),
+                Icon("close")::width(22)::height(22)::color(Faint())::pad(5)::radius(12)::on_tap(::Browser.close, self)::value(i)::tip("Close (Ctrl+W)"),
+            )::gap(8))::pad(12, 6, 6, 6)::radius(10)::fill(if i == current : Surface() else Alpha(Surface(), 0))::on_tap(::Browser.pick, self)::value(i)::key(number)::tip(name);
+            -- they share the room, and none is bigger than 220
+            row.add(if count > 4 : Expanded(one) else one.width(220));
+        }
+        row.add(IconButton("add", ::Browser.open_new, self)::tip("New tab (Ctrl+T)"));
+        row.wide()::fill(Raised())
+    }
+
+    Widget* bar = fn(self) {
+        @destruct(self);
+        @destruct(self.*.tab(current));
+        let url := web.*.url(); let known := !empty && favorites.find(url) >= 0;
+        Column(
+            Row(
+                IconButton("back", ::Browser.back, self)::disabled(empty || !web.*.can_back())::tip("Back"),
+                IconButton("forward", ::Browser.forward, self)::disabled(empty || !web.*.can_forward())::tip("Forward"),
+                IconButton(if web.*.is_loading() && !empty : "close" else "reload", ::Browser.reload, self)::disabled(empty)::tip("Again (Ctrl+R)"),
+                IconButton("home", ::Browser.home, self)::tip("The first page"),
+                if empty : Icon("search")::color(Faint()) else if url.starts_with("https://") : Icon("lock")::color(GREEN)::tip("The connection is private")
+                    else Icon("warning")::color(ORANGE)::tip("The connection isn't private"),
+                Expanded(TextField(&address, "Search, or an address")::on_change(::Browser.typed, self)::on_submit(::Browser.go, self)::key(1)),
+                IconButton(if known : "star_full" else "star", ::Browser.favorite, self)::disabled(empty)::tip("Favorite (Ctrl+D)"),
+                if web.*.zoom() != 100 : Textf("% %%", web.*.zoom())::size(12)::color(Faint())::on_tap(::Browser.normal, self) else nil as Widget*,
+                Menu("", ::Browser.menu, self, "New tab", "History", "Find in the page", "-", "Bigger", "Smaller", "Normal size", "-", "Open in another browser", "Copy the address")::icon("menu"),
+            )::gap(4)::pad(8, 6)::wide(),
+            if web.*.is_loading() && !empty : Progress(web.*.progress())::height(3) else Gap(3),
+        )::cross(STRETCH)::wide()::fill(Surface())
+    }
+
+    Widget* find_bar = fn(self) {
+        @destruct(self);
+        Row(
+            TextField(&wanted, "Find in the page")::on_change(::Browser.find_typed, self)::on_submit(::Browser.find_next, self)::width(280)::focus(),
+            Textf("%", self.*.page().*.found())::color(Faint())::width(50),
+            IconButton("up", ::Browser.find_before, self), IconButton("down", ::Browser.find_next, self), Spacer(), IconButton("close", ::Browser.find_end, self)::tip("Esc"),
+        )::gap(6)::pad(10, 6)::wide()::fill(Raised())
+    }
+
+    -- The page of a new tab
+    Widget* start = fn(self) {
+        @destruct(self);
+        let cards := Wrap()::gap(12); let count := favorites.size() as int;
+        for let i : 0..count {
+            let one := favorites.at(i as ulong); let place := &one; @destruct(place);
+            cards.add(Column(
+                Avatar(host_of(url.as_cstr()), 44), Text(host_of(url.as_cstr()))::size(12)::width(104)::height(18)::side(CENTER),
+            )::gap(8)::cross(CENTER)::pad(8, 14)::radius(12)::fill(Raised())::on_tap(::Browser.open_favorite, self)::value(i)::tip(title.as_cstr()));
+        }
+        Scroll(Center(Column(
+            Text("carla browser")::size(34)::bold()::color(Primary()),
+            Row(
+                Expanded(TextField(&address, "What are you looking for?")::on_submit(::Browser.go, self)::focus()),
+                Button("Search", ::Browser.go, self)::icon("search"),
+            )::gap(8)::width(560),
+            if count > 0 : cards.width(600) else Text("The star keeps a page here.")::color(Faint()),
+        )::gap(28)::cross(CENTER)::pad(20, 90, 20, 40)))
+    }
+
+    Widget* history_row = fn(self, int i) {
+        @destruct(self);
+        let one := history.at(history.size() - 1 - i as ulong); let place := &one; @destruct(place);
+        Row(Icon("clock")::color(Faint()), Text(title.as_cstr())::height(20)::width(380), Expanded(Text(url.as_cstr())::color(Faint())::height(20)))::gap(12)::pad(16, 10)::wide()::fill(Surface())::on_tap(::Browser.open_history, self)::value(i)
+    }
+    Widget* history_page = fn(self) {
+        @destruct(self);
+        Column(
+            Row(Text("History")::size(24)::bold(), Spacer(), Text("Clean")::color(Danger())::bold()::pad(14, 8)::radius(18)::sets(&cleaning, true), Text("Back to the page")::color(Primary())::bold()::pad(14, 8)::radius(18)::picks(&seeing, SEE_PAGES))::gap(6),
+            Expanded(if history.size() > 0 : List(history.size() as int, 44, ::Browser.history_row, self) else Center(Text("Nothing yet")::color(Faint()))),
+        )::gap(12)::pad(24)::cross(STRETCH)
+    }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        self.*.remember();
+        @destruct(self.*.tab(current));
+        if !typing && !empty { address.set(web.*.url()); }
+
+        -- All the pages are in the tree, and only one is seen: the others keep playing, and don't load again
+        let pages := Stack();
+        for let i : 0..tabs.size() as int {
+            let other := self.*.tab(i); let is_empty := { bool -> @destruct(other); empty }; let its := { Web* -> @destruct(other); web }; let key := { int -> @destruct(other); number };
+            pages.add(WebView(its)::on_open(::Browser.open, self)::key(key)::hide(i != current || is_empty || seeing != SEE_PAGES));
+        }
+        if seeing == SEE_HISTORY { pages.add(Box(self.*.history_page())::fill(Surface())::wide()::tall()); }
+        else if empty { pages.add(Box(self.*.start())::fill(Surface())::wide()::tall()); }
+
+        let full := web.*.is_full();
+        let all := Column(
+            self.*.tab_row()::hide(full), self.*.bar()::hide(full), if finding && !full : self.*.find_bar() else nil as Widget*,
+            Expanded(pages),
+            Row(Text(web.*.link())::size(12)::color(Faint())::height(18))::pad(10, 2)::wide()::fill(Raised())::hide(full || empty || seeing != SEE_PAGES),
+        )::cross(STRETCH);
+        Dialog(all, &cleaning, Column(
+            Text("Clean the history?")::size(18)::bold(), Textf("% pages are forgotten.", history.size())::color(Faint()),
+            Row(Text("Cancel")::color(Primary())::bold()::pad(16, 10)::radius(20)::sets(&cleaning, false), Button("Clean", ::Browser.clean_history, self)::danger())::gap(8),
+        )::gap(14))
+    }
+
+    void start_up = fn(self, c_strz url) {
+        @destruct(self);
+        favorites.read("favorites.txt"); history.read("history.txt");
+        self.*.open(url);
+        window = OpenWindow("carla browser", 1180, 780, ::Browser.build, self);
+        @for |keys, call| in (|"Ctrl+T", open_new|, |"Ctrl+W", close_this|, |"Ctrl+Tab", next_tab|, |"Ctrl+R", reload|, |"F5", reload|, |"Ctrl+F", find_start|, |"Esc", find_end|, |"Ctrl+L", write_address|,
+                              |"Ctrl+D", favorite|, |"Ctrl++", bigger|, |"Ctrl+=", bigger|, |"Ctrl+-", smaller|, |"Ctrl+0", normal|, |"Alt+Left", back|, |"Alt+Right", forward|) {
+            window.shortcut($keys, ::Browser.$call, self);
+        }
+    }
+}

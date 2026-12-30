@@ -1,0 +1,340 @@
+-- ../run.sh. Each `check` is a line of what has to happen; the program gives how many didn't.
+..@import("./../../include.h.crl");
+..@import("containers");
+constexpr(runa: arch ~= "wasm64") { ..@import("threads"); }
+..@import("clock");
+const io := @import("stdio");
+
+using Score = |int, int|;
+extend Score {
+    void check = fn(self, c_strz name, bool right) { self->0.* += 1; if !right { self->1.* += 1; io.printf("FAIL  %\n", name); } }
+    void same = fn(self, c_strz name, int got, int wanted) { self->0.* += 1; if got != wanted { self->1.* += 1; io.printf("FAIL  %: % and not %\n", name, got, wanted); } }
+    void place = fn(self, c_strz text, int x, int y, int w, int h) {
+        let at := .[int; 4] { -1, -1, -1, -1 };
+        _ = ui_where(text, &at as int*);
+        self->0.* += 1;
+        if at[0] != x || at[1] != y || w >= 0 && at[2] != w || h >= 0 && at[3] != h { self->1.* += 1; io.printf("FAIL  %: % % % %, and not % % % %\n", text, at[0], at[1], at[2], at[3], x, y, w, h); }
+    }
+}
+int x_of = fn(c_strz text) { let at := .[int; 4] { -1, -1, -1, -1 }; _ = ui_where(text, &at as int*); at[0] }
+int y_of = fn(c_strz text) { let at := .[int; 4] { -1, -1, -1, -1 }; _ = ui_where(text, &at as int*); at[1] }
+
+-- ------------------------------------------------------------------------------- events and values
+-- number, field, bool, bool, slider, radio, list, last text, submits, builds, changes
+using App = |int, Field, bool, bool, int, int, int, Field, int, int, int|;
+extend App {
+    void more = fn(self) { self->0.* += 1; }
+    void add = fn(self, int n) { self->0.* += n; }
+    void typed = fn(self, c_strz text) { self->7.*.set(text); }
+    void done = fn(self) { self->8.* += 1; self->1.*.clear(); }
+    void moved = fn(self, int now) { self->10.* = now; }
+    Widget* build = fn(self) {
+        self->9.* += 1;
+        Column(
+            Textf("n = %", self->0.*),
+            Button("more", ::App.more, self), Button("add 5", ::App.add, self)::value(5), Button("off", ::App.more, self)::disabled(true),
+            Text("card")::pad(10)::fill(BLUE)::on_tap(::App.add, self)::value(100),
+            if self->0.* > 0 : Text("above the field") else nil as Widget*,
+            TextField(self->1, "field")::on_change(::App.typed, self)::on_submit(::App.done, self),
+            Checkbox("check", self->2)::on_change(::App.moved, self), Switch("switch", self->3),
+            Radio("r1", self->5, 1), Radio("r2", self->5, 2),
+            Slider(self->4, 0, 10), Dropdown(self->6, "a", "b & c", "d"),
+            Text("<b>not bold</b> & co"),
+            Textf("text %", self->1.*.text()),
+        )
+    }
+}
+
+void events = fn(Score* score) {
+    let app := App { 0, Field.init(), false, true, 3, 1, 1, Field.init(), 0, 0, 0 };
+    let window := OpenWindow("events", 400, 700, ::App.build, &app); Settle();
+    let v := &app;
+    score.*.check("a format", Shows("n = 0"));
+    score.*.check("more", Tap("more") && Shows("n = 1"));
+    score.*.check("a value", Tap("add 5") && Shows("n = 6"));
+    _ = Tap("off"); score.*.same("disabled", v->0.*, 6);
+    score.*.check("a text with a tap", Tap("card") && Shows("n = 106"));
+    score.*.check("what isn't there", !Tap("nothing"));
+    score.*.check("typing", Type("field", "olá x") && v->1.*.text()::equals("olá x"));
+    score.*.check("check", Tap("check") && v->2.*); score.*.same("on_change of a bool", v->10.*, 1);
+    score.*.check("check again", Tap("check") && !.(v->2.*)); score.*.same("and back", v->10.*, 0);
+    score.*.check("switch", Tap("switch") && !.(v->3.*));
+    _ = Tap("r2"); score.*.same("radio", v->5.*, 2); _ = Tap("r2"); score.*.same("radio twice", v->5.*, 2); _ = Tap("r1"); score.*.same("and the other", v->5.*, 1);
+    score.*.check("a list with a &", Shows("b & c"));
+    score.*.check("a text isn't HTML", Shows("<b>not bold</b> & co"));
+    v->6.* = 2; Refresh(); Settle(); score.*.check("a value of the program", Shows("d"));
+    v->1.*.set("from here"); Refresh(); Settle(); score.*.check("a field of the program", Shows("from here") && Shows("text from here"));
+    _ = Type("from here", "hello"); score.*.check("a text", v->1.*.text()::equals("hello") && Shows("text hello"));
+    score.*.check("on_change of a text", v->7.*.text()::equals("hello"));
+    _ = Type("hello", "bye\n"); score.*.same("on_submit", v->8.*, 1); score.*.check("and it cleared", v->1.*.is_empty() && Shows("text "));
+    -- something appears before the field while it is in use
+    v->0.* = 0; Refresh(); Settle(); let before := v->9.*;
+    score.*.check("nil is nothing", !Shows("above the field"));
+    score.*.check("the field stays", Type("field", "abc")); score.*.same("one build for each key", v->9.* - before, 3);
+    window.close(); Settle();
+    score.*.same("nothing is left", ui_count(), 0);
+}
+
+-- ------------------------------------------------------------------------------- where things are
+
+using None = |int|;
+extend None {
+    void tap = fn(self) { }
+    Widget* cell = fn(self, c_strz name, int w, int h) { Text(name)::width(w)::height(h) }
+    Widget* build = fn(self) {
+        switch self->0.* {
+            case 0: Column(self.*.cell("a", 50, 20), self.*.cell("b", 80, 30), self.*.cell("c", 20, 10)::flex(1))::gap(5)::pad(10)
+            case 1: Row(self.*.cell("a", 50, 20), Expanded(Text("b")), Expanded(Text("c"))::flex(3), self.*.cell("d", 50, 40))::gap(10)::wide()
+            case 2: Row(self.*.cell("a", 50, 20), self.*.cell("b", 50, 20), self.*.cell("c", 50, 20))::align(BETWEEN)
+            case 3: Row(self.*.cell("a", 50, 20), self.*.cell("b", 50, 20))::align(AROUND)::cross(END)::height(100)
+            case 4: Center(Column(self.*.cell("a", 50, 20), self.*.cell("b", 100, 20))::cross(CENTER))
+            case 5: Column(Text("a")::height(20), Box(self.*.cell("b", 40, 20))::pad(7)::fill(RED)::align(CENTER)::cross(END)::height(60))::cross(STRETCH)
+            case 6: Stack(self.*.cell("a", 100, 100), self.*.cell("b", 20, 20)::at(90, 5), self.*.cell("c", 10, 10)::pad(3))::pad(4)
+            case 7: Wrap(self.*.cell("a", 150, 20), self.*.cell("b", 100, 30), self.*.cell("c", 60, 10), self.*.cell("d", 250, 10))::gap(10)
+            case 8: Grid(3, self.*.cell("a", -1, 20), self.*.cell("b", -1, 30), self.*.cell("c", -1, 20), self.*.cell("d", -1, 20))::gap(15)
+            case 9: Scroll(Column(self.*.cell("a", 50, 500), self.*.cell("b", 50, 20)::wide()))
+            case 10: Scaffold("title", Text("a")::wide()::tall())
+            case 11: Column(Spacer(), self.*.cell("a", 50, 20), Spacer()::flex(2))
+            case 12: Column(self.*.cell("a", 900, 900), Text("b"))
+            default: Row(Text("a")::pad(6)::fill(RED)::width(100)::key(4), Text("b")::fill(RED)::flex(1))::wide()
+        }
+    }
+}
+
+void places = fn(Score* score) {
+    let none := None { 0 }; let v := &none;
+    let window := OpenWindow("places", 300, 200, ::None.build, &none); Settle();
+    score.*.place("a", 10, 10, 50, 20); score.*.place("b", 10, 35, 80, 30); score.*.place("c", 10, 70, 20, 120);
+    v->0.* = 1; Refresh(); Settle();
+    -- the first one always has the size of the window, so its middle is at 100
+    score.*.place("a", 0, 90, 50, 20); score.*.place("b", 60, y_of("b"), 42, -1); score.*.place("c", 112, y_of("c"), 128, -1); score.*.place("d", 250, 80, 50, 40);
+    v->0.* = 2; Refresh(); Settle();
+    score.*.place("a", 0, 90, 50, 20); score.*.place("b", 125, 90, 50, 20); score.*.place("c", 250, 90, 50, 20);
+    v->0.* = 3; Refresh(); Settle();
+    score.*.place("a", 50, 180, 50, 20); score.*.place("b", 200, 180, 50, 20);
+    v->0.* = 4; Refresh(); Settle(); score.*.place("a", 125, 80, 50, 20); score.*.place("b", 100, 100, 100, 20);
+    v->0.* = 5; Refresh(); Settle(); score.*.place("a", 0, 0, 300, 20); score.*.place("b", 253, 40, 40, 20);
+    v->0.* = 6; Refresh(); Settle(); score.*.place("a", 4, 4, 100, 100); score.*.place("b", 94, 9, 20, 20); score.*.place("c", 7, 7, 4, 4);
+    v->0.* = 7; Refresh(); Settle(); score.*.place("a", 0, 0, 150, 20); score.*.place("b", 160, 0, 100, 30); score.*.place("c", 0, 40, 60, 10); score.*.place("d", 0, 60, 250, 10);
+    v->0.* = 8; Refresh(); Settle(); score.*.place("a", 0, 0, 90, 20); score.*.place("b", 105, 0, 90, 30); score.*.place("d", 0, 45, 90, 20);
+    v->0.* = 9; Refresh(); Settle(); score.*.place("a", 0, 0, 50, 500); score.*.place("b", 0, 500, 290, 20);
+    v->0.* = 10; Refresh(); Settle(); score.*.place("a", 0, 60, 300, 140); window.resize(400, 300); score.*.place("a", 0, 60, 400, 240); window.resize(300, 200);
+    v->0.* = 11; Refresh(); Settle(); score.*.place("a", 0, 60, 50, 20);
+    v->0.* = 12; Refresh(); Settle(); score.*.place("a", 0, 0, 300, 200);
+    v->0.* = 13; Refresh(); Settle(); score.*.place("a", 6, 90, -1, -1); score.*.check("a flex that became a box", x_of("b") == 100);
+    window.close(); Settle();
+}
+
+-- ------------------------------------------------------------------------------- lists
+
+using Row_ = |int, Field|;
+VEC(Rows, Row_)
+using Items = |Rows, bool, int|;
+extend Items {
+    void turn = fn(self) { self->1.* = !.(self->1.*); }
+    void remove = fn(self, int id) {
+        let i := 0 as ulong; self->2.* += 1;
+        while i < self->0.*.size() { let one := self->0->0.* + i; if one->0.* == id { self->0.*.remove(i); break; } i++; }
+    }
+    Widget* build = fn(self) {
+        let list := Column(); let i := 0 as ulong; let n := self->0.*.size();
+        while i < n {
+            let one := self->0->0.* + .(if self->1.* : n - 1 - i else i);
+            let name := io.sprintf("x%", one->0.*); let hint := io.sprintf("f%", one->0.*);
+            list.add(Row(Button(name.as_cstr(), ::Items.remove, self)::value(one->0.*), Expanded(Text(hint.as_cstr())))::key(one->0.* + 1)::wide());
+            name.deinit(); hint.deinit();
+            i++;
+        }
+        Column(Button("turn", ::Items.turn, self), Expanded(Scroll(list)))::wide()
+    }
+}
+
+void lists = fn(Score* score) {
+    let list := Items { Rows.init(), false, 0 }; let v := &list;
+    for let i : 0..200 { v->0.*.push(Row_ { i, Field.init() }); }
+    let window := OpenWindow("lists", 300, 400, ::Items.build, &list); Settle();
+    let all := ui_count();
+    score.*.check("in order", y_of("f0") < y_of("f1") && y_of("f1") < y_of("f199"));
+    _ = Tap("turn"); score.*.check("turned", y_of("f0") > y_of("f1") && y_of("f1") > y_of("f199")); score.*.same("nothing new", ui_count(), all);
+    _ = Tap("turn");
+    -- a button that takes itself away, in its own event
+    score.*.check("it goes", Tap("x0") && !Shows("x0") && Shows("x1")); score.*.same("only that one", ui_count(), all - 2);
+    for let i : 1..100 { let name := io.sprintf("x%", i); _ = Tap(name.as_cstr()); name.deinit(); }
+    score.*.same("a hundred", v->0.*.size() as int, 100); score.*.same("each one once", v->2.*, 100);
+    window.close(); Settle();
+    score.*.same("nothing is left", ui_count(), 0);
+}
+
+-- ------------------------------------------------------------------------------- windows, time and threads
+
+using Shared = |int, int, Window*, int|;
+extend Shared {
+    void close = fn(self) { self->2.*.close(); }
+    void tick = fn(self) { self->1.* += 1; }
+    void draw = fn(self, int w, int h) { self->3.* = w * 1000 + h; DrawBox(0, 0, w, h, 0, RED); DrawLine(0, 0, w, h, 1, BLUE); DrawCircle(5, 5, 3, BLUE); DrawRing(5, 5, 3, 1, BLUE); DrawText(0, 0, "a", 10, BLACK); }
+    Widget* build = fn(self) { Column(Textf("one %", atomic! load(self->0)), Button("close me", ::Shared.close, self), Canvas(::Shared.draw, self)::width(123)::height(45)) }
+    Widget* other = fn(self) { Textf("two %", atomic! load(self->0)) }
+}
+void far = fn(Shared* shared) { for let i : 0..1000 { _ = atomic! add(shared->0, 1); Refresh(); } }
+
+void windows = fn(Score* score) {
+    let shared := Shared { 0, 0, nil as Window*, 0 }; let v := &shared;
+    v->2.* = OpenWindow("one", 200, 200, ::Shared.build, &shared); let two := OpenWindow("two", 200, 200, ::Shared.other, &shared); Settle();
+    score.*.check("two windows", Shows("one 0") && Shows("two 0"));
+    score.*.same("the canvas", v->3.*, 123045);
+    constexpr(runa: arch ~= "wasm64") {
+        let own := .[thread; 4] { thread.start(::far, &shared), thread.start(::far, &shared), thread.start(::far, &shared), thread.start(::far, &shared) };
+        for let i : 0..4 { let one := own[i]; one.join(); }
+    }
+    constexpr(runa: arch == "wasm64") { for let k : 0..4 { far(&shared); } }
+    Settle(); score.*.check("four threads", Shows("one 4000") && Shows("two 4000"));
+    -- the clock of a page only goes on when nobody uses it
+    constexpr(runa: arch == "wasm64") { v->1.* = 5; }
+    Every(5, ::Shared.tick, &shared); After(5, ::Shared.tick, &shared); let i := 0;
+    while v->1.* < 5 && i < 500 { sleep_ms(2); Settle(); i++; }
+    score.*.check("the time", v->1.* >= 5);
+    score.*.check("a window that closes itself", Tap("close me") && !Shows("one 4000") && Shows("two 4000"));
+    two.close(); Settle(); score.*.same("nothing is left", ui_count(), 0);
+}
+
+-- ------------------------------------------------------------------------------- pages, tabs, menus, dialogs, long lists
+
+using More = |int `id:"tab"`, bool `id:"open"`, Pages `id:"pages"`, int `id:"chosen"`, int `id:"built"`, int `id:"picked"`, Field `id:"name"`, bool `id:"far"`|;
+extend More {
+    void choose = fn(self, int which) { @destruct(self); chosen = which; }
+    void go = fn(self) { @destruct(self); pages.open(::More.second, self); }
+    void back = fn(self) { @destruct(self); pages.back(); }
+    void pick = fn(self, int i) { @destruct(self); picked = i; }
+    Widget* item = fn(self, int i) { @destruct(self); built++; let name_ := io.sprintf("item %", i); let one := Button(name_.as_cstr(), ::More.pick, self)::value(i); name_.deinit(); one }
+    Widget* first = fn(self) {
+        @destruct(self);
+        let page := Column(
+            Tabs(&tab, "tab a", "tab b"), Textf("tab %", tab), Menu("menu", ::More.choose, self, "one", "-", "R&D"), Button("go", ::More.go, self),
+            Text("open it")::sets(&open, true), Text("seven")::picks(&chosen, 7),
+            Box(Text("moves"))::width(80)::height(20)::fill(if far : RED else BLUE)::animate(120)::pad(if far : 20 else 0, 0, 0, 0),
+            Expanded(List(1000000, 30, ::More.item, self)),
+        )::cross(STRETCH);
+        Dialog(page, &open, Column(Text("a question"), TextField(&name, "in the dialog"), Text("no")::sets(&open, false)))
+    }
+    Widget* second = fn(self) { @destruct(self); Column(Text("the second page"), TextField(&name, "in the second"), Button("back", ::More.back, self)) }
+    Widget* build = fn(self) { @destruct(self); pages.show() }
+}
+void nap = fn(int ms) { sleep_ms(ms); }
+
+-- The tree is another one after each event, so it's looked for each time
+void scroll_list = fn(Window* window, int to) { let root := window->1.*; let page := root->3.* as Widget*; let list := page->4.* as Widget*; ui_scroll_to(list->5.*, to); }
+
+void more = fn(Score* score) {
+    let app := More { 0, false, Pages { nil as byte*, 0 }, -1, 0, -1, Field.init(), false }; let v := &app;
+    @destruct(v);
+    pages = Pages.init(::More.first, v);
+    let window := OpenWindow("more", 400, 600, ::More.build, v); Settle();
+    score.*.check("tabs", Shows("tab 0") && Tap("tab b") && Shows("tab 1") && tab == 1);
+    score.*.check("picks", Tap("seven") && chosen == 7);
+    _ = Tap("menu"); score.*.check("a menu", Tap("R&D")); score.*.same("the last of the menu", chosen, 2);
+    _ = Tap("menu"); score.*.check("what isn't in the menu", !Tap("three")); score.*.check("the first of the menu", Tap("one") && chosen == 0);
+    score.*.check("a dialog", !Shows("a question") && Tap("open it") && Shows("a question"));
+    score.*.check("inside of it", Tap("a question") && open);
+    score.*.check("a field in it", Type("in the dialog", "Ana") && name.text()::equals("Ana") && open);
+    score.*.check("behind it", Tap("seven") && chosen == 0 && !open);
+    _ = Tap("open it"); score.*.check("its own button", Tap("no") && !Shows("a question"));
+    -- pages
+    score.*.check("a page", Tap("go") && Shows("the second page") && !Shows("tab 1"));
+    score.*.check("and back", Tap("back") && Shows("tab 1") && !Shows("the second page"));
+    pages.back(); score.*.check("no more back", pages.is_home());
+    -- a million items
+    score.*.check("the first ones", Shows("item 0") && !Shows("item 100"));
+    score.*.check("few of them exist", ui_count() < 60); built = 0; Refresh(); Settle(); score.*.check("and few are made", built < 40);
+    scroll_list(window, 15000000); Settle();
+    score.*.check("in the middle", Shows("item 500000") && !Shows("item 0")); score.*.check("a tap there", Tap("item 500003") && picked == 500003);
+    scroll_list(window, 40000000); Settle(); score.*.check("the last one", Shows("item 999999"));
+    window.resize(400, 1000); score.*.check("a bigger window", Shows("item 999980"));
+    -- a notice, and a change that takes its time
+    Notice("done!"); score.*.check("a notice", Shows("done!"));
+    let before := x_of("moves"); far = true; Refresh(); Settle(); score.*.same("the text moves", x_of("moves") - before, 20);
+    nap(200); Settle();
+    window.close(); Settle(); score.*.same("nothing is left", ui_count(), 0);
+}
+
+-- ------------------------------------------------------------------------------- the ones of a value, and of pictures
+using Extra = |int `id:"number"`, Field `id:"day"`, bool `id:"open"`, bool `id:"on"`, int `id:"left"`, bool `id:"hidden"`, Field `id:"name"`, bool `id:"asks"`, int `id:"taps"`|;
+extend Extra {
+    void tapped = fn(self) { @destruct(self); taps += 1; }
+    Widget* build = fn(self) {
+        @destruct(self);
+        let values := .[int; 4] { 3, -2, 8, 5 };
+        Column(
+            Number(&number, 0, 50), DatePicker(&day), Expander("more of it", &open, Text("it was closed")), Chip("a chip", &on),
+            Row(Icon("search"), IconButton("add", ::Extra.tapped, self), Badge("new", RED), Avatar("Érica", 40), Spinner())::gap(8),
+            Markdown("**bold**"), LineChart(&values as int*, 4)::height(60), BarChart(&values as int*, 0)::height(20),
+            Box(Text("a secret place"))::hide(hidden)::height(30), Text("after it"),
+            TextField(&name, "always here"), if asks : TextField(&name, "asked")::focus() else nil as Widget*,
+            if WindowWidth() < 400 : Text("it is narrow") else nil as Widget*,
+            Expanded(Split(&left, Text("first side"), Text("second side"))),
+        )::cross(STRETCH)
+    }
+}
+-- The one of the Split, in the tree of now
+Widget* last_of = fn(Window* window) { let root := window->1.*; let row := root->4.* as Widget*; row->3.* as Widget* }
+
+void extra = fn(Score* score) {
+    let app := Extra { 7, Field.init("2026-12-30"), false, false, 120, false, Field.init(), false, 0 }; let v := &app;
+    @destruct(v);
+    let window := OpenWindow("extra", 500, 800, ::Extra.build, v); Settle();
+    score.*.check("a number", Shows("7") && Type("7", "42") && number == 42);
+    score.*.check("no more than the most", Type("42", "99") && number <= 50);
+    number = 12; Refresh(); Settle(); score.*.check("a number that the app changed", Shows("12"));
+    score.*.check("the day stays", day.text()::equals("2026-12-30"));
+    day.set("2027-02-28"); Refresh(); Settle(); score.*.check("a day that the app changed", day.text()::equals("2027-02-28"));
+    score.*.check("an expander", !Shows("it was closed") && Tap("more of it") && open && Shows("it was closed")); score.*.check("and it closes", Tap("more of it") && !Shows("it was closed"));
+    score.*.check("a chip", !Shows("check") && Tap("a chip") && on && Shows("check")); score.*.check("a chip again", Tap("a chip") && !on);
+    score.*.check("a button with an icon", Tap("add") && taps == 1);
+    score.*.check("the letter has 2 bytes", Shows("É") && Shows("new") && Shows("**bold**"));
+    let before := y_of("after it"); hidden = true; Refresh(); Settle();
+    score.*.check("hidden", !Shows("a secret place")); score.*.same("and it takes no room", before - y_of("after it"), 30);
+    hidden = false; Refresh(); Settle(); score.*.check("it is back", Shows("a secret place") && y_of("after it") == before);
+    -- the two sides
+    let at := x_of("second side"); left = 200; Refresh(); Settle(); score.*.same("the second side moves", x_of("second side") - at, 80);
+    let row := last_of(window); let grip := row->2.* as Widget*; ui_event(3, grip as generic_ptr, 30, "", nil as generic_ptr); Settle();
+    score.*.same("the mouse moves it", left, 230); left = -5; Refresh(); Settle(); score.*.same("it doesn't close", left, 60);
+    window.resize(300, 800); score.*.check("a narrow window", Shows("it is narrow")); window.resize(500, 800); score.*.check("a wide one", !Shows("it is narrow"));
+    -- who has the keys
+    score.*.check("the keys", FocusOn("always here") && !FocusOn("not here")); asks = true; Refresh(); Settle();
+    score.*.check("a field that appears", has_keys("asked")); asks = false; Refresh(); Settle(); score.*.check("nobody else gets them", !has_keys("always here"));
+    window.close(); Settle(); score.*.same("nothing of it is left", ui_count(), 0);
+}
+extern int ui_has_focus = fn(c_strz text);
+bool has_keys = fn(c_strz text) { ui_has_focus(text) != 0 }
+
+int memory_now = fn() {
+    constexpr(runa: arch == "wasm64") { return __wasm_memory_size() * 64; }
+    constexpr(runa: arch ~= "wasm64") {
+        let f := syscall! 0x101(-100, "/proc/self/statm", 0, 0); let text := .[byte; 128] { :: }; let p := &text as byte*;
+        let n := syscall! 0x0(f, p, 127); _ = syscall! 0x3(f);
+        let line := text_at(p, n as ulong); let rest := line.after(" "); let own := rest.before(" ");
+        if let pages, ok := own.to_int(); ok { return .(pages as int) * 4; }
+    }
+    0
+}
+
+void many = fn(Score* score) {
+    let app := App { 0, Field.init(), false, true, 3, 1, 1, Field.init(), 0, 0, 0 };
+    let window := OpenWindow("many", 400, 700, ::App.build, &app); let v := &app; let first := 0;
+    for let i : 0..4000 {
+        v->0.* = i % 2; v->4.* = i % 11; ui_schedule(); ui_settle();
+        if i == 1000 { first = memory_now(); }
+    }
+    let last := memory_now();
+    if last > first + 1500 { io.printf("memory: % KB and then % KB\n", first, last); }
+    score.*.check("memory after 3000 builds", last <= first + 1500);
+    window.close(); Settle();
+}
+
+@_start
+int main = fn() {
+    let score := Score { 0, 0 };
+    events(&score); places(&score); lists(&score); windows(&score); more(&score); extra(&score); many(&score);
+    let all := &score;
+    io.printf("% of % passed\n", all->0.* - all->1.*, all->0.*);
+    all->1.*
+}

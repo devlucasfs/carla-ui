@@ -1,0 +1,188 @@
+-- All the widgets, in two windows. carla build -m example/gallery.crl
+..@import("./../include.h.crl");
+
+using Gallery = |
+    int   `id:"count"`,
+    Field `id:"name"`,
+    Field `id:"notes"`,
+    bool  `id:"checked"`,
+    bool  `id:"switched"`,
+    int   `id:"level"`,
+    int   `id:"choice"`,
+    int   `id:"city"`,
+    int   `id:"x"`,
+    int   `id:"y"`,
+    int   `id:"seconds"`,
+    int   `id:"tab"`,
+    bool  `id:"asking"`,
+    bool  `id:"open"`,
+    Pages `id:"pages"`,
+    int   `id:"item"`,
+    int   `id:"people"`,
+    Field `id:"day"`,
+    bool  `id:"news"`,
+    bool  `id:"music"`,
+    bool  `id:"details"`,
+    int   `id:"side"`
+|;
+
+extend Gallery {
+    Gallery init = fn() { return 0, Field.init("Ana"), Field.init("More\nthan one line"), true, false, 40, 1, 2, 120, 60, 0, 0, false, false, Pages.init(::Gallery.home, nil as generic_ptr), 0, 2, Field.init("2026-12-30"), true, false, true, 260; }
+    void more = fn(self) { @destruct(self); count += 1; }
+    void add = fn(self, int n) { @destruct(self); count += n; }
+    void reset = fn(self) { @destruct(self); if Ask("Counter", "Back to zero?") { count = 0; } }
+    void point = fn(self, int to_x, int to_y) { @destruct(self); x = to_x; y = to_y; }
+    void tick = fn(self) { @destruct(self); seconds += 1; }
+    void other = fn(self) { _ = OpenWindow("Another window", 320, 200, ::Gallery.small, self); }
+
+    void draw = fn(self, int width, int height) {
+        @destruct(self);
+        DrawBox(0, 0, width, height, 12, Raised());
+        let line := 20; while line < width { DrawLine(line, 0, line, height, 1, Alpha(Outline(), 90)); line += 20; }
+        DrawCircle(x, y, 14, Primary());
+        DrawRing(x, y, 22, 2, Primary());
+        DrawText(12, 10, "Move me", 13, Faint());
+    }
+
+    Widget* small = fn(self) {
+        @destruct(self);
+        Center(Column(Textf("%", count)::size(40)::bold(), Button("The same counter", ::Gallery.more, self))::cross(CENTER)::gap(12))
+    }
+
+    Widget* swatch = fn(self, c_strz called, int color) { Text(called)::color(WHITE)::pad(14, 8)::fill(color)::radius(20)::cross(CENTER) }
+
+    Widget* left = fn(self) {
+        @destruct(self);
+        Column(
+            Card(Column(
+                Text("Buttons")::bold(),
+                Wrap(
+                    Button("Filled", ::Gallery.more, self), Button("Tonal", ::Gallery.more, self)::tonal(), Button("Outlined", ::Gallery.more, self)::outlined(),
+                    Button("Flat", ::Gallery.more, self)::flat(), Button("Danger", ::Gallery.reset, self)::danger(), Button("Disabled", ::Gallery.more, self)::disabled(true),
+                ),
+                Row(Button("-10", ::Gallery.add, self)::value(-10)::outlined(), Textf("%", count)::size(28)::bold()::width(90)::side(CENTER), Button("+10", ::Gallery.add, self)::value(10)::outlined()),
+            )::gap(12))::wide(),
+            Card(Column(
+                Text("Texts")::bold(),
+                TextField(&name, "Your name"),
+                TextField(&name, "The same, as a password")::secret(),
+                TextArea(&notes, "Notes")::height(80),
+                Textf("Hello, %. This is a longer text, to see how a line breaks when there is no more room for it.", name.text())::color(Faint()),
+            )::gap(10)::cross(STRETCH))::wide(),
+        )::gap(16)
+    }
+    Widget* right = fn(self) {
+        @destruct(self);
+        Column(
+            Card(Column(
+                Text("Choices")::bold(),
+                Row(Checkbox("Checkbox", &checked), Switch("Switch", &switched))::gap(20),
+                Row(Radio("One", &choice, 1), Radio("Two", &choice, 2), Radio("Three", &choice, 3))::gap(14),
+                Dropdown(&city, "Lisbon", "Recife", "São Paulo", "Tokyo")::wide(),
+                Row(Expanded(Slider(&level, 0, 100)), Textf("%", level)::width(32)::side(END))::gap(8),
+                Progress(level), Progress(-1),
+            )::gap(12)::cross(STRETCH))::wide(),
+            Canvas(::Gallery.draw, self)::on_point(::Gallery.point, self)::wide()::height(130),
+            Stack(
+                Text("A stack")::color(WHITE)::pad(16)::fill(TEAL)::radius(12)::width(200)::height(80),
+                Text("9")::color(WHITE)::bold()::pad(9, 4)::fill(RED)::radius(14)::shadow(3)::at(180, 58),
+            ),
+            Grid(3, self.*.swatch("Red", RED), self.*.swatch("Orange", ORANGE), self.*.swatch("Green", GREEN), self.*.swatch("Teal", TEAL), self.*.swatch("Blue", BLUE), self.*.swatch("Pink", PINK)),
+        )::gap(16)
+    }
+
+    Widget* controls = fn(self) {
+        @destruct(self);
+        Scroll(Column(
+            if WindowWidth() > 640 : Row(Expanded(self.*.left()), Expanded(self.*.right()))::gap(16)::cross(START)
+                else Column(self.*.left(), self.*.right())::gap(16)::cross(STRETCH),
+            Divider(),
+            Row(Text("Tap this card")::pad(16)::fill(Surface())::radius(12)::border(Outline(), 1)::shadow(4)::on_tap(::Gallery.more, self), Spacer(), Textf("% s open", seconds)::color(Faint())),
+        )::gap(16)::pad(20))
+    }
+
+    -- A hundred thousand items, and only some of them exist
+    Widget* item_row = fn(self, int i) {
+        Row(Textf("%", i + 1)::color(Faint())::width(70), Text("An item of a long list"), Spacer(), Button("Open", ::Gallery.open_item, self)::value(i)::flat())::pad(20, 0)::wide()
+    }
+    void open_item = fn(self, int i) { @destruct(self); item = i; pages.open(::Gallery.detail, self); }
+    void back = fn(self) { @destruct(self); pages.back(); }
+    Widget* detail = fn(self) {
+        @destruct(self);
+        Scaffold("One item", Center(Column(Textf("Item %", item + 1)::size(32)::bold(), Button("Back", ::Gallery.back, self))::gap(16)::cross(CENTER)), Button("Back", ::Gallery.back, self)::flat())
+    }
+
+    void toggle = fn(self) { @destruct(self); open = !open; }
+    void chosen = fn(self, int which) { @destruct(self); if which == 0 { count = 0; } if which == 1 { Notice("Copied"); SetClipboard("carla-ui"); } if which == 3 { asking = true; } }
+    void saved = fn(self) { @destruct(self); asking = false; Notice("Saved"); }
+    Widget* motion = fn(self) {
+        @destruct(self);
+        Column(
+            Row(Button(if open : "Close" else "Open", ::Gallery.toggle, self), Menu("Menu", ::Gallery.chosen, self, "Counter to zero", "Copy the name", "-", "Ask something"))::gap(8),
+            Stack(
+                Box(nil as Widget*)::fill(if open : PINK else TEAL)::radius(if open : 60 else 12)::animate(400)
+                    ::width(if open : 120 else 240)::height(if open : 120 else 60)::at(if open : 300 else 0, if open : 100 else 0),
+            )::height(240)::wide(),
+        )::gap(16)::pad(20)::cross(STRETCH)
+    }
+
+    -- The month, the icons, and two sides that the mouse moves
+    Widget* more_of_it = fn(self) {
+        @destruct(self);
+        let sales := .[int; 8] { 12, 19, 14, 27, 24, 38, 33, 46 }; let days := .[int; 7] { 5, 9, -3, 7, 12, -6, 4 };
+        let icons := Wrap()::gap(10);
+        @for name in ("back", "forward", "reload", "home", "search", "star", "star_full", "lock", "globe", "clock", "warning", "check", "menu", "add", "close") { icons.add(Icon($name)::tip($name)); }
+        let phone := WindowWidth() <= 640; if phone && side > WindowWidth() / 2 { side = WindowWidth() / 2; }
+        Split(&side,
+            Scroll(Column(
+                Row(Avatar("Ana", 40), Text("Ana")::bold(), Badge("new", PINK))::gap(10),
+                Text("People")::color(Faint()), Number(&people, 1, 20), Text("Day")::color(Faint()), DatePicker(&day),
+                Wrap(Chip("News", &news), Chip("Music", &music))::gap(8),
+                Expander("Details", &details, Textf("% people, on %", people, day.text())::color(Faint())),
+                icons, Row(Spinner(), Text("Waiting")::color(Faint()))::gap(10),
+            )::gap(12)::pad(16)::cross(STRETCH)),
+            Scroll(Column(
+                Text("Sales")::bold(), LineChart(&sales as int*, 8)::height(170), Text("Balance")::bold(), BarChart(&days as int*, 7)::height(150),
+                Markdown("### Markdown\n\nWith **bold**, *italic*, `code` and [links](https://carla-lang.vercel.app).\n\n- one\n- two"),
+            )::gap(12)::pad(16)::cross(STRETCH)),
+        )
+    }
+
+    Widget* home = fn(self) {
+        @destruct(self);
+        let page := Scaffold("Gallery",
+            Column(
+                Tabs(&tab, "Controls", "A long list", "Motion", "More")::pad(12, 0),
+                Expanded(switch_page(self, tab)),
+            )::cross(STRETCH),
+            Button("Another window", ::Gallery.other, self)::tonal(),
+        );
+        Dialog(page, &asking, Column(
+            Text("A window over the others")::size(18)::bold(),
+            TextField(&name, "Your name")::width(280),
+            Button("Save", ::Gallery.saved, self),
+        )::gap(14))
+    }
+
+    Widget* build = fn(self) { @destruct(self); pages.show() }
+}
+Widget* switch_page = fn(Gallery* gallery, int tab) {
+    switch tab {
+        case 0: gallery.*.controls()::key(1)
+        case 1: List(100000, 48, ::Gallery.item_row, gallery)::key(2)
+        case 2: gallery.*.motion()::key(3)
+        default: gallery.*.more_of_it()::key(4)
+    }
+}
+
+@_start
+int main = fn() {
+    let gallery := Gallery.init();
+    let first := &gallery;
+    { @destruct(first); pages = Pages.init(::Gallery.home, first); }
+    Every(1000, ::Gallery.tick, &gallery);
+    let window := OpenWindow("Gallery", 860, 720, ::Gallery.build, &gallery);
+    window.shortcut("Ctrl+N", ::Gallery.other, &gallery);
+    RunWindows();
+    0
+}

@@ -1,0 +1,72 @@
+-- The browser with the pages of ../browser.py, in the port 8391
+..@import("./../../example/browser/browser.crl");
+..@import("./../../include.h.crl");
+const io := @import("stdio");
+
+using Score = |int `id:"all"`, int `id:"wrong"`|;
+extend Score { void check = fn(self, c_strz name, bool right) { @destruct(self); all += 1; if !right { wrong += 1; io.printf("FAIL  %\n", name); } } }
+
+void nap = fn() { let time := .[int64; 2] { 0 as int64, 20000000 as int64 }; _ = syscall! 0x23(&time, 0); Settle(); }
+-- The page takes its time: up to 10 seconds
+bool titled = fn(Browser* browser, c_strz wanted) {
+    let i := 0;
+    while i < 500 { let web := browser.*.page(); if web.*.title()::equals(wanted) && !web.*.is_loading() { return true; } nap(); i++; }
+    io.printf("the title is % and the address %\n", browser.*.page().*.title(), browser.*.page().*.url());
+    false
+}
+bool found = fn(Browser* browser, int wanted) { let i := 0; while i < 200 { if browser.*.page().*.found() == wanted { return true; } nap(); i++; } false }
+
+@_start
+int main = fn() {
+    let score := Score { 0, 0 }; let own := Browser.init(); let browser := &own;
+    KeepWeb("test");
+    score.check("there is a web", HasWeb());
+    browser.*.start_up("");
+    @destruct(browser);
+    Settle();
+    score.check("the first page", Shows("carla browser") && Shows("The star keeps a page here."));
+
+    -- the addresses
+    @for |text, wanted| in (|"example.com", "example.com"|, |" https://a.b/c d ", "https://duckduckgo.com/?q=https%3A%2F%2Fa%2Eb%2Fc%20d"|, |"olá", "https://duckduckgo.com/?q=ol%C3%A1"|, |"what is 1.5", "https://duckduckgo.com/?q=what%20is%201%2E5"|,
+                            |"javascript:alert(1)", "https://duckduckgo.com/?q=javascript%3Aalert%281%29"|, |"localhost:80/a", "localhost:80/a"|, |"word.", "https://duckduckgo.com/?q=word%2E"|) {
+        { let out := address_of_text($text); score.check($wanted, out.equals($wanted)); }
+    }
+
+    score.check("the address", Type("Search, or an address", "http://127.0.0.1:8391/one\n") && titled(browser, "One"));
+    score.check("it is shown", address.text()::equals("http://127.0.0.1:8391/one") && !browser.*.page().*.can_back());
+    score.check("the history", history.size() == 1);
+    { let one := history.at(0 as ulong); let place := &one; @destruct(place); score.check("and its title", title.equals("One")); }
+    _ = window.save_picture("page.png");
+    browser.*.go_to("http://127.0.0.1:8391/two"); score.check("another", titled(browser, "Two") && browser.*.page().*.can_back());
+    Settle(); { let one := history.at(1 as ulong); let place := &one; @destruct(place); score.check("the title is of its address", history.size() == 2 && title.equals("Two") && url.equals("http://127.0.0.1:8391/two")); }
+    score.check("back", Tap("back") && titled(browser, "One") && browser.*.page().*.can_forward()); score.check("forward", Tap("forward") && titled(browser, "Two"));
+    _ = Tap("star"); score.check("a favorite", favorites.size() == 1 && Shows("star_full"));
+
+    -- another tab
+    browser.*.go_to("http://127.0.0.1:8391/one"); _ = titled(browser, "One");
+    browser.*.open("http://127.0.0.1:8391/two"); score.check("a tab", titled(browser, "Two") && tabs.size() == 2 && current == 1);
+    let alive := browser.*.tab(0);
+    { @destruct(alive); score.check("the other one is still there", web.*.title()::equals("One")); }
+    browser.*.pick(0); Settle(); score.check("and it didn't load again", !browser.*.page().*.is_loading() && address.text()::equals("http://127.0.0.1:8391/one"));
+
+    browser.*.find_start(); Refresh(); Settle(); score.check("find", Type("Find in the page", "word") && found(browser, 3)); browser.*.find_end(); Refresh(); Settle(); score.check("find ends", !Shows("Find in the page"));
+    browser.*.bigger(); Refresh(); Settle(); score.check("zoom", Shows("110 %")); browser.*.normal();
+    browser.*.page().*.run("document.title = 'By a script'"); score.check("a script", titled(browser, "By a script"));
+    -- a page can't open windows, or ask for things, by itself
+    browser.*.go_to("http://127.0.0.1:8391/bad"); score.check("a page that opens windows", titled(browser, "Bad: nothing") && tabs.size() == 2);
+    browser.*.go_to("http://127.0.0.1:1/"); let i := 0; while browser.*.page().*.is_loading() && i < 200 { nap(); i++; } score.check("a page that isn't there", i < 200);
+
+    browser.*.home(); Refresh(); Settle(); score.check("the favorite is there", Shows("127.0.0.1:8391") && !Shows("The star keeps a page here."));
+    _ = window.save_picture("start.png");
+    seeing = SEE_HISTORY; Refresh(); Settle(); score.check("the page of the history", Shows("History") && Shows("Two")); _ = window.save_picture("history.png");
+    browser.*.close_this(); Settle(); score.check("a tab closes", tabs.size() == 1 && titled(browser, "Two"));
+    browser.*.close_this(); Settle(); score.check("and the last one, with the window", ui_count() == 0);
+
+    -- what stayed in the disk
+    let other := Browser.init(); let again := &other;
+    { @destruct(again); favorites.read("favorites.txt"); history.read("history.txt"); score.check("the disk", favorites.size() == 1 && history.size() >= 2); }
+    EndApp();
+    let end := &score; @destruct(end);
+    io.printf("browser: % of % passed\n", all - wrong, all);
+    wrong
+}

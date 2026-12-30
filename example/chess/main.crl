@@ -1,0 +1,264 @@
+-- Chess, for two or against the computer. carla build -m example/chess/main.crl
+..@import("./../../include.h.crl");
+..@import("./rules.crl");
+constexpr(runa: arch ~= "wasm64") { ..@import("threads"); }
+
+const GAME_MAX := 2000;                         -- moves of a game
+const CELL     := 68;                       -- in a window with room for it
+
+const TWO_PLAYERS := 0;
+const AS_WHITE    := 1;
+const AS_BLACK    := 2;
+
+const IDLE     := 0;
+const THINKING := 1;
+const READY    := 2;
+
+using Chess = |
+    byte*  `id:"boards"`,                       -- all the positions, one after the other
+    int*   `id:"played"`,                       -- their moves
+    byte*  `id:"names"`,                        -- and the names of the moves, 16 bytes each
+    int    `id:"count"`,                        -- how many moves
+    int    `id:"picked"`,                       -- a square, or -1
+    int    `id:"mode"`,
+    int    `id:"strong"`,
+    bool   `id:"turned"`,
+    int    `id:"waits"`,                        -- the promotion that waits for its piece, or -1
+    uint32 `id:"state"`,                        -- of the other thread
+    int    `id:"answer"`,
+    int*   `id:"legal"`,                        -- the moves of now
+    int    `id:"legal_count"`
+|;
+
+extend Chess {
+    -- In a phone the board has all the width, and the rest goes under it
+    bool narrow = fn() { WindowWidth() < WindowHeight() && WindowWidth() < 760 }
+    int cell_size = fn() {
+        let wide := if Chess.narrow() : .(WindowWidth() - 38) / 8 else CELL; let high := .(WindowHeight() - 56) / 8;
+        let size := if wide < high : wide else high;
+        if size > CELL : CELL else if size < 24 : 24 else size
+    }
+
+    Chess init = fn() {
+        let boards := alloc(.(GAME_MAX + 1) * POSITION as ulong);
+        chess_start(boards);
+        return boards, alloc(GAME_MAX * 8 as ulong) as int*, alloc(GAME_MAX * 16 as ulong), 0, -1, AS_WHITE, 1, false, -1, IDLE as uint32, -1, alloc(2048 as ulong) as int*, 0;
+    }
+
+    byte* board = fn(self) { @destruct(self); boards + count * POSITION }
+    int side = fn(self) { self.*.board()[SIDE] as int }
+    bool busy = fn(self) { @destruct(self); atomic! load(&state) != IDLE }
+
+    -- After each move: which ones there are now, and if it's the turn of the computer
+    void look = fn(self) {
+        @destruct(self);
+        picked = -1; waits = -1;
+        legal_count = chess_moves(self.*.board(), legal, false);
+        let own := if mode == AS_WHITE : 8 else 0;
+        if mode == TWO_PLAYERS || self.*.side() != own || self.*.is_over() : return;
+        atomic! store(&state, THINKING);
+        constexpr(runa: arch ~= "wasm64") {
+            let one := thread.start(::Chess.think, self);
+            if one.ok() { one.detach(); } else { atomic! store(&state, IDLE); }
+        }
+        -- a page has no threads: it thinks after the move is painted, and for less time
+        constexpr(runa: arch == "wasm64") { After(60, ::Chess.think, self); }
+    }
+    -- In the other thread. Nobody changes the game until it ends, so it only reads.
+    void think = fn(self) {
+        @destruct(self);
+        let deep := if strong == 0 : 1 else if strong == 1 : 3 else 30; let ms := if strong == 2 : 2500 else 5000;
+        constexpr(runa: arch == "wasm64") { ms = 700; }
+        answer = chess_think(self.*.board(), deep, ms, boards, count);
+        atomic! store(&state, READY);
+        Refresh();
+    }
+
+    void play = fn(self, int move) {
+        @destruct(self);
+        if count >= GAME_MAX : return;
+        let now := self.*.board(); let next := now + POSITION;
+        chess_name(now, move, names + count * 16);
+        mem_copy(next, now, POSITION as ulong);
+        chess_play(next, move);
+        played[count] = move;
+        count++;
+        self.*.look();
+    }
+
+    bool is_repeated = fn(self) {
+        @destruct(self);
+        let i := 0; let times := 0; let now := self.*.board();
+        while i <= count { if mem_same(boards + i * POSITION, now, 67 as ulong) { times++; } i++; }
+        times >= 3
+    }
+    bool is_over = fn(self) { @destruct(self); legal_count == 0 || self.*.board()[QUIET] >= 100 || chess_too_few(self.*.board()) || self.*.is_repeated() || count >= GAME_MAX }
+
+    c_strz status = fn(self) {
+        @destruct(self);
+        let white := self.*.side() == 0; let check := chess_check(self.*.board(), self.*.side());
+        if legal_count == 0 && check : return if white : "Checkmate. Black wins" else "Checkmate. White wins";
+        if legal_count == 0 : return "Draw: stalemate";
+        if chess_too_few(self.*.board()) : return "Draw: too few pieces";
+        if self.*.is_repeated() : return "Draw: the same position 3 times";
+        if self.*.board()[QUIET] >= 100 : return "Draw: 50 moves without a capture";
+        if self.*.busy() : return "Thinking...";
+        if check : return if white : "White is in check" else "Black is in check";
+        if white : "White to play" else "Black to play"
+    }
+
+    -- The move from one square to another, or -1
+    int find = fn(self, int from, int to) {
+        @destruct(self);
+        for let i : 0..legal_count { if .(legal[i] & 4095) == from + to * 64 { return legal[i]; } }
+        -1
+    }
+
+    void tap = fn(self, int square) {
+        @destruct(self);
+        if self.*.busy() || self.*.is_over() || waits >= 0 : return;
+        let move := if picked >= 0 : self.*.find(picked, square) else -1;
+        if move >= 4096 { waits = move & 4095; return; }
+        if move >= 0 { self.*.play(move); return; }
+        let piece := self.*.board()[square] as int;
+        let own := piece != 0 && .(piece & 8) == self.*.side();
+        picked = if own && square != picked : square else -1;
+    }
+    void promote = fn(self, int kind) { @destruct(self); self.*.play(waits + kind * 4096); }
+
+    void restart = fn(self) { @destruct(self); count = 0; self.*.look(); }
+    -- Against the computer, back to the turn of who plays
+    void undo = fn(self) {
+        @destruct(self);
+        let back := if mode == TWO_PLAYERS || self.*.side() == .(if mode == AS_WHITE : 8 else 0) : 1 else 2;
+        count = if count > back : count - back else 0;
+        self.*.look();
+    }
+    void turn = fn(self) { @destruct(self); turned = !.(turned); }
+    void change = fn(self, int who) { @destruct(self); turned = who == AS_BLACK; self.*.look(); }
+
+    -- --------------------------------------------------------------------------- the window
+
+    -- The white pieces have the same shape as the black ones, with the lines over it: so they are seen in any square
+    Widget* piece = fn(self, int piece, int size) {
+        let solid := { c_strz -> switch piece & 7 { case 1: "♟︎"  case 2: "♞"  case 3: "♝"  case 4: "♜"  case 5: "♛"  default: "♚" } };
+        let lines := { c_strz -> switch piece & 7 { case 1: "♙"  case 2: "♘"  case 3: "♗"  case 4: "♖"  case 5: "♕"  default: "♔" } };
+        if piece < 8 : return Stack(Text(solid)::size(size)::color(WHITE), Text(lines)::size(size)::color(0xFF202020));
+        Stack(Text(solid)::size(size)::color(0xFF202020))
+    }
+
+    Widget* cell = fn(self, int square) {
+        @destruct(self);
+        let board := self.*.board(); let piece := board[square] as int; let dark := .(square % 8 + square / 8) % 2 == 1;
+        let color := if dark : 0xFFB58863 else 0xFFF0D9B5; let size := Chess.cell_size();
+        let last := if count > 0 : played[count - 1] else -1;
+        if last >= 0 && .(.(last & 63) == square || .(last >> 6 & 63) == square) { color = ui_mix(color, 0xFFCDD26A, 65); }
+        if square == picked { color = ui_mix(color, GREEN, 60); }
+        if piece == self.*.side() + 6 && chess_check(board, self.*.side()) { color = ui_mix(color, RED, 70); }
+        let goes := picked >= 0 && waits < 0 && self.*.find(picked, square) >= 0;
+
+        let inside := nil as Widget*;
+        if piece != 0 { inside = self.*.piece(piece, size * 50 / CELL); }
+        else if goes { inside = Gap(size / 4)::fill(Alpha(GREEN, 150))::radius(9); }
+        let one := Box(inside)::fill(color)::align(CENTER)::cross(CENTER)::width(size)::height(size)::key(square + 1)::on_tap(::Chess.tap, self)::value(square);
+        if goes && piece != 0 { one.border(GREEN, 4) } else { one }
+    }
+
+    Widget* squares = fn(self) {
+        @destruct(self);
+        let size := Chess.cell_size(); let grid := Grid(8)::gap(0)::width(size * 8); let i := 0;
+        while i < 64 { grid.add(self.*.cell(if turned : 63 - i else i)); i++; }
+        let files := Row(); let rows := Column(); i = 0;
+        while i < 8 {
+            let at := if turned : 7 - i else i;
+            files.add(Text("abcdefgh"::substring(at as ulong, at as ulong + 1)::letter())::size(12)::color(Faint())::width(size)::side(CENTER));
+            rows.add(Center(Textf("%", 8 - at)::size(12)::color(Faint()))::width(18)::height(size));
+            i++;
+        }
+        Column(Row(rows, grid)::cross(START), files.pad(18, 4, 0, 0))
+    }
+
+    -- What each side took, by the pieces that aren't there
+    Widget* taken = fn(self, int side) {
+        let board := self.*.board(); let row := Row()::height(28); let kind := 5;
+        while kind > 0 {
+            let left := { int -> switch kind { case 1: 8  case 5: 1  default: 2 } }; let i := 0;
+            while i < 64 { if board[i] as int == side + kind { left -= 1; } i++; }
+            while left > 0 { row.add(self.*.piece(side + kind, 20)); left -= 1; }
+            kind -= 1;
+        }
+        row
+    }
+
+    Widget* moves = fn(self) {
+        @destruct(self);
+        let list := Column()::gap(4)::pad(4); let last := .(count - 1) / 2; let i := last;
+        while i >= 0 && count > 0 {                       -- the last one first, so it is always seen
+            let second := i * 2 + 1 < count;
+            list.add(Row(
+                Textf("%.", i + 1)::color(Faint())::width(36),
+                Text(.(names + i * 32) as c_strz)::bold()::width(80),
+                Text(if second : .(names + i * 32 + 16) as c_strz else "")::bold(),
+            )::key(i + 1));
+            i -= 1;
+        }
+        Expanded(Scroll(list))
+    }
+
+    Widget* promotion = fn(self) {
+        let row := Row()::gap(6); let kind := 5;
+        while kind > 1 {
+            row.add(Box(self.*.piece(self.*.side() + kind, 40))::fill(0xFFF0D9B5)::radius(8)::width(54)::height(54)::align(CENTER)::cross(CENTER)::on_tap(::Chess.promote, self)::value(kind));
+            kind -= 1;
+        }
+        Card(Column(Text("The pawn becomes")::bold(), row)::gap(8))
+    }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        if atomic! load(&state) == READY {
+            atomic! store(&state, IDLE);
+            if answer >= 0 { self.*.play(answer); }
+        }
+        let busy := self.*.busy();
+        if Chess.narrow() {
+            return Column(
+                Row(Text(self.*.status())::size(20)::bold(), Spacer(), Button("Turn", ::Chess.turn, self)::outlined()),
+                self.*.taken(if turned : 0 else 8), self.*.squares(), self.*.taken(if turned : 8 else 0),
+                if waits >= 0 : self.*.promotion() else nil as Widget*,
+                self.*.moves()::wide()::fill(Raised())::radius(12)::pad(10),
+                Row(
+                    Expanded(Dropdown(&mode, "Two players", "You are white", "You are black")::on_change(::Chess.change, self)::disabled(busy)),
+                    Expanded(Dropdown(&strong, "Easy", "Normal", "Hard")::disabled(busy || mode == TWO_PLAYERS)),
+                )::gap(8),
+                Row(Expanded(Button("New", ::Chess.restart, self)::disabled(busy)), Expanded(Button("Undo", ::Chess.undo, self)::tonal()::disabled(busy || count == 0)))::gap(8),
+            )::gap(8)::pad(10)::cross(STRETCH)::tall();
+        }
+        Row(
+            self.*.squares(),
+            Expanded(Column(
+                Text(self.*.status())::size(20)::bold(),
+                self.*.taken(8), self.*.taken(0),
+                if waits >= 0 : self.*.promotion() else nil as Widget*,
+                self.*.moves()::wide()::fill(Raised())::radius(12)::pad(10),
+                Dropdown(&mode, "Two players", "You are white", "You are black")::on_change(::Chess.change, self)::disabled(busy)::wide(),
+                Dropdown(&strong, "Easy", "Normal", "Hard")::disabled(busy || mode == TWO_PLAYERS)::wide(),
+                Row(
+                    Button("New", ::Chess.restart, self)::disabled(busy), Button("Undo", ::Chess.undo, self)::tonal()::disabled(busy || count == 0),
+                    Button("Turn", ::Chess.turn, self)::outlined(),
+                )::gap(8),
+            )::gap(12)::cross(STRETCH)::tall()),
+        )::gap(20)::pad(16)::cross(START)
+    }
+}
+
+-- One letter of a text, as a text
+extend string { c_strz letter = fn(self) { let to := ui_take(2 as ulong); to[0] = self.*.first(); to as c_strz } }
+
+@_start
+int main = fn() {
+    let chess := Chess.init();
+    chess.look();
+    RunApp("Chess", 880, 612, ::Chess.build, &chess);
+    0
+}

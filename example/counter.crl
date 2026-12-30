@@ -1,0 +1,29 @@
+-- The smallest app. carla build -m example/counter.crl
+..@import("./../include.h.crl");
+
+using Counter = |int `id:"count"`|;
+
+extend Counter {
+    void add = fn(self, int n) { @destruct(self); count += n; }
+    void reset = fn(self) { @destruct(self); count = 0; }
+
+    Widget* build = fn(self) {
+        @destruct(self);
+        Center(Column(
+            Text("Hello from Carla")::color(Faint()),
+            Textf("%", count)::size(64)::bold(),
+            Row(
+                Button("-1", ::Counter.add, self)::value(-1)::outlined(),
+                Button("+1", ::Counter.add, self)::value(1),
+            )::gap(10),
+            Button("Reset", ::Counter.reset, self)::flat()::disabled(count == 0),
+        )::gap(12)::cross(CENTER))
+    }
+}
+
+@_start
+int main = fn() {
+    let counter := Counter { 0 };
+    RunApp("Counter", 360, 320, ::Counter.build, &counter);
+    0
+}

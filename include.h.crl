@@ -1,0 +1,1192 @@
+-- Windows made of widgets, in the style of Flutter, drawn by Qt 6.
+--
+--     using Counter = |int|;
+--     extend Counter {
+--         void add = fn(self) { self->0.* += 1; }
+--         Widget* build = fn(self) {
+--             Center(Column(
+--                 Textf("%", self->0.*)::size(48)::bold(),
+--                 Button("Add", ::Counter.add, self),
+--             ))
+--         }
+--     }
+--
+--     let counter := Counter { 0 };
+--     RunApp("Counter", 400, 300, ::Counter.build, &counter);
+--
+-- `build` says how the window is for the values of now. It runs again after each event, and only what is different
+-- from the last time changes in the window: the text that somebody is typing stays where it is.
+--
+-- There is no `setState`: change your values in the function of a button, and that's it. From another thread, call
+-- `Refresh()` after the change; it is the only function here that another thread can call.
+--
+-- A text given to a widget is copied, so it can be a temporary one. A pointer isn't: what `build` gets, and the
+-- values of `Checkbox`, `TextField` and the others, have to live for as long as the window.
+--
+-- The bridge to Qt is lib/ui.cpp.
+
+@outside { ..@import("memory"); ..@import("strings"); ..@import("text"); ..@import("mem"); ..@import("arena"); }
+const io := @import("stdio");
+
+-- Of the axis of a Row or a Column, and of the other one. BETWEEN and AROUND are only for the first, and STRETCH for
+-- the second.
+our const START   := 0;
+our const CENTER  := 1;
+our const END     := 2;
+our const BETWEEN := 3;
+our const AROUND  := 4;
+our const STRETCH := 5;
+
+-- For `Theme`
+our const LIGHT  := 0;
+our const DARK   := 1;
+our const SYSTEM := 2;
+
+our const RED    := 0xFFD32F2F;
+our const ORANGE := 0xFFEF6C00;
+our const YELLOW := 0xFFF9A825;
+our const GREEN  := 0xFF2E7D32;
+our const TEAL   := 0xFF00796B;
+our const BLUE   := 0xFF1565C0;
+our const PURPLE := 0xFF6750A4;
+our const PINK   := 0xFFC2185B;
+our const BLACK  := 0xFF000000;
+our const WHITE  := 0xFFFFFFFF;
+
+-- ------------------------------------------------------------------------------- the bridge
+
+extern generic_ptr ui_context = fn();
+extern void ui_set_context = fn(generic_ptr mine);
+extern void ui_start = fn(fn_ref dispatch);
+extern int  ui_wake_file = fn();
+extern void ui_run = fn();
+extern void ui_quit = fn();
+extern void ui_schedule = fn();
+extern generic_ptr ui_call = fn(fn_ref build, generic_ptr who);
+extern int  ui_is_dark = fn();
+extern void ui_theme = fn(int* colors);
+extern generic_ptr ui_window = fn(generic_ptr node, c_strz title, int w, int h);
+extern void ui_show = fn(generic_ptr one);
+extern void ui_close = fn(generic_ptr one);
+extern void ui_title = fn(generic_ptr one, c_strz title);
+extern int  ui_width = fn(generic_ptr one);
+extern int  ui_height = fn(generic_ptr one);
+extern void ui_freeze = fn(generic_ptr one, int on);
+extern void ui_shortcut = fn(generic_ptr one, c_strz keys, fn_ref call, generic_ptr who);
+extern void ui_timer = fn(int ms, int again, fn_ref call, generic_ptr who);
+extern generic_ptr ui_make = fn(int kind, generic_ptr parent);
+extern void ui_drop = fn(generic_ptr one);
+extern generic_ptr ui_inside = fn(generic_ptr one);
+extern void ui_bind = fn(generic_ptr one, generic_ptr node);
+extern void ui_raise = fn(generic_ptr one);
+extern void ui_place = fn(generic_ptr one, int x, int y, int w, int h);
+extern void ui_inside_size = fn(generic_ptr one, int w, int h);
+extern int  ui_text = fn(generic_ptr one, c_strz text, int size, int weight, int color, int align, int look, int picks);
+extern void ui_box = fn(generic_ptr one, int fill, int radius, int border, int line, int shadow, int taps, int ms);
+extern void ui_state = fn(generic_ptr one, int enabled, c_strz tip);
+extern void ui_field = fn(generic_ptr one, c_strz text, c_strz hint, int secret);
+extern void ui_value = fn(generic_ptr one, int value, int low, int high);
+extern int  ui_options = fn(generic_ptr one, c_strz lines);
+extern int  ui_image = fn(generic_ptr one, c_strz path);
+extern int  ui_scrolled = fn(generic_ptr one);
+extern void ui_scroll_to = fn(generic_ptr one, int to);
+extern generic_ptr ui_call_item = fn(fn_ref build, generic_ptr who, int i);
+extern void ui_notice = fn(c_strz text);
+extern int  ui_icon = fn(generic_ptr one, c_strz name, int color);
+extern void ui_chart = fn(generic_ptr one, int* values, int count, int bars);
+extern void ui_web = fn(generic_ptr one, int what, int number, c_strz text);
+extern void ui_web_name = fn(c_strz name);
+extern int  ui_has_web = fn();
+extern void ui_end = fn();
+extern c_strz ui_data_folder = fn(c_strz name);
+extern void ui_open_out = fn(c_strz url);
+extern void ui_hide = fn(generic_ptr one, int on);
+extern void ui_focus = fn(generic_ptr one);
+extern int  ui_focus_on = fn(c_strz text);
+extern void ui_repaint = fn(generic_ptr one);
+extern void ui_measure = fn(generic_ptr one, int room, int* w, int* h);
+extern void ui_draw_box = fn(int x, int y, int w, int h, int radius, int color);
+extern void ui_draw_line = fn(int x, int y, int to_x, int to_y, int line, int color);
+extern void ui_draw_circle = fn(int x, int y, int radius, int line, int color);
+extern void ui_draw_text = fn(int x, int y, c_strz text, int size, int color);
+extern void ui_message = fn(c_strz title, c_strz text);
+extern int  ui_ask = fn(c_strz title, c_strz text);
+extern c_strz ui_open_file = fn(c_strz title, c_strz filter);
+extern c_strz ui_save_file = fn(c_strz title, c_strz filter);
+extern c_strz ui_clipboard = fn();
+extern void ui_set_clipboard = fn(c_strz text);
+extern void ui_settle = fn();
+extern int  ui_has = fn(c_strz text);
+extern int  ui_tap = fn(c_strz text);
+extern int  ui_type = fn(c_strz text, c_strz keys);
+extern int  ui_where = fn(c_strz text, int* place);
+extern int  ui_count = fn();
+extern int  ui_picture = fn(generic_ptr one, c_strz path);
+extern void ui_resize = fn(generic_ptr one, int w, int h);
+
+-- ------------------------------------------------------------------------------- the tree
+
+-- The kinds. From BOX on, they are something of Qt; the ones before it only say where the others go.
+const K_COLUMN   := 1;
+const K_ROW      := 2;
+const K_STACK    := 3;
+const K_WRAP     := 4;
+const K_GRID     := 5;
+const K_CENTER   := 6;
+const K_SPACE    := 7;
+const K_BOX      := 10;
+const K_TEXT     := 11;
+const K_BUTTON   := 12;
+const K_FIELD    := 13;
+const K_AREA     := 14;
+const K_CHECK    := 15;
+const K_SWITCH   := 16;
+const K_RADIO    := 17;
+const K_SLIDER   := 18;
+const K_DROPDOWN := 19;
+const K_PROGRESS := 20;
+const K_IMAGE    := 21;
+const K_CANVAS   := 22;
+const K_SCROLL   := 23;
+const K_DIVIDER  := 24;
+const K_LIST     := 25;
+const K_MENU     := 26;
+@for |name, number| in (|K_ICON, 27|, |K_NUMBER, 28|, |K_DATE, 29|, |K_MARKDOWN, 30|, |K_SPINNER, 31|, |K_CHART, 32|, |K_GRIP, 33|, |K_WEB, 34|) { const $name := $number; }
+
+-- What a `target` points to
+const T_NONE  := 0;
+const T_INT   := 1;
+const T_BOOL  := 2;
+const T_FIELD := 3;
+
+const ALL := 1000000;                           -- as much as there is
+
+using Widget = |
+    int, int, generic_ptr, generic_ptr, generic_ptr, generic_ptr,   -- 0  kind, key, next, first, last, the one of Qt
+    int, int, int, int,                                             -- 6  x, y, width, height: where it is
+    int, int, int, int, int, int, int,                              -- 10 the ones that were asked for (-1: none), padding, flex
+    int, int, int,                                                  -- 17 gap, align, cross
+    c_strz, int, int, int, int, int,                                -- 20 text, size, weight, color, side, look
+    int, int, int, int, int,                                        -- 26 fill, radius, border, line, shadow
+    fn_ref, generic_ptr, int, bool,                                 -- 31 the tap: function, who, value, if there is one
+    generic_ptr, int, int, int,                                     -- 35 target and its kind, low, high (or how many columns)
+    fn_ref, generic_ptr, bool, fn_ref, generic_ptr, bool,           -- 39 the change, and the submit
+    c_strz, bool, c_strz, bool, bool,                               -- 45 hint, disabled, tip, secret, selectable
+    int, int, int, bool,                                            -- 50 the last measure: room, width, height; used in the diff
+    int, int, bool, int,                                            -- 54 left and top in a Stack, if there are, own value
+    int, fn_ref, int, bool, bool,                                   -- 58 how long a change takes, the items of a List, how many, a tap ends here, snug
+    c_strz, bool, bool                                              -- 63 the icon, it is there but isn't seen, the keys go to it when it appears
+|;
+@define W_MS(W)     { W->58.* }
+@define W_ITEM(W)   { W->59.* }
+@define W_COUNT(W)  { W->60.* }
+@define W_BLOCKS(W) { W->61.* }
+@define W_SNUG(W)   { W->62.* }
+@define W_ICON(W)   { W->63.* }
+@define W_HIDE(W)   { W->64.* }
+@define W_FOCUS(W)  { W->65.* }
+@define W_KIND(W)   { W->0.* }
+@define W_KEY(W)    { W->1.* }
+@define W_NEXT(W)   { W->2.* }
+@define W_FIRST(W)  { W->3.* }
+@define W_LAST(W)   { W->4.* }
+@define W_QT(W)     { W->5.* }
+@define W_X(W)      { W->6.* }
+@define W_Y(W)      { W->7.* }
+@define W_W(W)      { W->8.* }
+@define W_H(W)      { W->9.* }
+@define W_WIDTH(W)  { W->10.* }
+@define W_HEIGHT(W) { W->11.* }
+@define W_LEFT(W)   { W->12.* }
+@define W_TOP(W)    { W->13.* }
+@define W_RIGHT(W)  { W->14.* }
+@define W_BOTTOM(W) { W->15.* }
+@define W_FLEX(W)   { W->16.* }
+@define W_GAP(W)    { W->17.* }
+@define W_ALIGN(W)  { W->18.* }
+@define W_CROSS(W)  { W->19.* }
+@define W_TEXT(W)   { W->20.* }
+@define W_SIZE(W)   { W->21.* }
+@define W_WEIGHT(W) { W->22.* }
+@define W_COLOR(W)  { W->23.* }
+@define W_SIDE(W)   { W->24.* }
+@define W_LOOK(W)   { W->25.* }
+@define W_FILL(W)   { W->26.* }
+@define W_RADIUS(W) { W->27.* }
+@define W_BORDER(W) { W->28.* }
+@define W_LINE(W)   { W->29.* }
+@define W_SHADOW(W) { W->30.* }
+@define W_TAP(W)    { W->31.* }
+@define W_WHO(W)    { W->32.* }
+@define W_VALUE(W)  { W->33.* }
+@define W_TAPS(W)   { W->34.* }
+@define W_TARGET(W) { W->35.* }
+@define W_TYPE(W)   { W->36.* }
+@define W_LOW(W)    { W->37.* }
+@define W_HIGH(W)   { W->38.* }
+@define W_HINT(W)   { W->45.* }
+@define W_OFF(W)    { W->46.* }
+@define W_TIP(W)    { W->47.* }
+@define W_SECRET(W) { W->48.* }
+@define W_PICKS(W)  { W->49.* }
+@define W_ROOM(W)   { W->50.* }
+@define W_MW(W)     { W->51.* }
+@define W_MH(W)     { W->52.* }
+@define W_USED(W)   { W->53.* }
+@define W_AT_X(W)   { W->54.* }
+@define W_AT_Y(W)   { W->55.* }
+@define W_AT(W)     { W->56.* }
+@define W_OWN(W)    { W->57.* }
+
+-- A window: Qt, the tree of now, the memory of now and of the build that comes, who makes it, and the next window
+using Window = |generic_ptr, Widget*, arena, arena, fn_ref, generic_ptr, generic_ptr, bool, bool|;    -- 7 closed, order is new
+using UiContext = |Window*, Window*, int*, io.out_buff, bool, bool|;    -- 0 the windows, the one that is building, colors, text, dark, building
+
+UiContext* ui_mine = fn() {
+    let known := ui_context();
+    if known != nil : return known as UiContext*;
+    let mine := alloc(@sizeof(UiContext) as ulong) as UiContext*;
+    mine->2.* = alloc(64 as ulong) as int*;
+    mine->3.* = io.out_buff.init(1024 as ulong, false);
+    let numbers := mine->3.* as ulong*; numbers[4] = 1 as ulong;        -- it only grows
+    ui_set_context(mine as generic_ptr);
+    ui_start(::ui_event);
+    Theme(PURPLE, SYSTEM);
+    mine
+}
+
+byte* ui_take = fn(ulong size) {
+    let mine := ui_mine(); let window := mine->1.*;
+    if window == nil || !.(mine->5.*) { panic!("widgets are made inside of a `build`"); }
+    window->3.*.take(size)
+}
+c_strz ui_keep = fn(c_strz text) {
+    if text == nil : return "";
+    let size := text.size(); let to := ui_take(size + 1);
+    mem_copy(to, text as byte*, size);
+    to as c_strz
+}
+Widget* ui_new = fn(int kind) {
+    let one := ui_take(@sizeof(Widget) as ulong) as Widget*;
+    W_KIND(one) = kind; W_WIDTH(one) = -1; W_HEIGHT(one) = -1; W_COLOR(one) = -1; W_FILL(one) = -1; W_BORDER(one) = -1;
+    W_TEXT(one) = ""; W_HINT(one) = ""; W_TIP(one) = ""; W_ICON(one) = ""; W_ROOM(one) = -1;
+    one
+}
+void ui_append = fn(Widget* parent, Widget* child) {
+    if child == nil : return;
+    if W_NEXT(child) != nil || W_LAST(parent) == child as generic_ptr { panic!("the same widget is in two places"); }
+    if W_FIRST(parent) == nil { W_FIRST(parent) = child as generic_ptr; }
+    else { let last := W_LAST(parent) as Widget*; W_NEXT(last) = child as generic_ptr; }
+    W_LAST(parent) = child as generic_ptr;
+}
+Widget* ui_group = fn(int kind, Widget** list, ulong count) {
+    let one := ui_new(kind); let i := 0 as ulong;
+    while i < count { ui_append(one, list[i]); i++; }
+    one
+}
+Widget* ui_around = fn(int kind, Widget* child) { let one := ui_new(kind); ui_append(one, child); one }
+
+-- ------------------------------------------------------------------------------- the colors
+
+int ui_mix = fn(int a, int b, int part) {       -- in 100
+    let red := .(a >> 16 & 255) + .(.(b >> 16 & 255) - .(a >> 16 & 255)) * part / 100;
+    let green := .(a >> 8 & 255) + .(.(b >> 8 & 255) - .(a >> 8 & 255)) * part / 100;
+    let blue := .(a & 255) + .(.(b & 255) - .(a & 255)) * part / 100;
+    0xFF000000 + red * 65536 + green * 256 + blue
+}
+int ui_light = fn(int color) { .(.(color >> 16 & 255) * 299 + .(color >> 8 & 255) * 587 + .(color & 255) * 114) / 1000 }
+
+-- All the colors come from one. `mode` is LIGHT, DARK or SYSTEM.
+void Theme = fn(int seed, int mode) {
+    let mine := ui_mine(); let to := mine->2.*;
+    let dark := mode == DARK || mode == SYSTEM && ui_is_dark() != 0;
+    mine->4.* = dark;
+    let color := if dark : ui_mix(seed, WHITE, 55) else seed;
+    to[0] = color;
+    to[1] = if ui_light(color) > 140 : 0xFF1B1B1F else WHITE;
+    to[2] = if dark : ui_mix(0xFF131316, color, 3) else ui_mix(WHITE, color, 3);
+    to[3] = if dark : ui_mix(0xFF1E1E22, color, 6) else ui_mix(WHITE, color, 8);
+    to[4] = if dark : 0xFFE6E4EA else 0xFF1B1B1F;
+    to[5] = if dark : 0xFFA9A6B0 else 0xFF5F5C66;
+    to[6] = if dark : 0xFF4B4953 else 0xFFC6C3CE;
+    to[7] = if dark : 0xFFE5736B else 0xFFB3261E;
+    ui_theme(to);
+    ui_schedule();
+}
+int ui_color = fn(int i) { let mine := ui_mine(); let list := mine->2.*; list[i] }
+int Primary   = fn() { ui_color(0) }
+int OnPrimary = fn() { ui_color(1) }            -- a text over the one before
+int Surface   = fn() { ui_color(2) }            -- the back of the window
+int Raised    = fn() { ui_color(3) }            -- a card
+int Ink       = fn() { ui_color(4) }            -- the texts
+int Faint     = fn() { ui_color(5) }            -- the ones that matter less
+int Outline   = fn() { ui_color(6) }
+int Danger    = fn() { ui_color(7) }
+bool IsDark   = fn() { let mine := ui_mine(); mine->4.* }
+int Rgb = fn(int red, int green, int blue) { 0xFF000000 + red * 65536 + green * 256 + blue }
+-- With less than 255 what is behind is seen
+int Alpha = fn(int color, int alpha) { .(color & 0xFFFFFF) + alpha * 16777216 }
+
+-- ------------------------------------------------------------------------------- the ones with others inside
+
+-- One after the other. They take the size of what is inside; with `align`, or an `Expanded` inside, all that there is.
+Widget* Column = fn([]Widget* list) { if var count, all := list; false {} ui_group(K_COLUMN, all, count) }
+Widget* Row    = fn([]Widget* list) { if var count, all := list; false {} let one := ui_group(K_ROW, all, count); W_CROSS(one) = CENTER; one }
+-- A Row that goes on in the next line
+Widget* Wrap   = fn([]Widget* list) { if var count, all := list; false {} let one := ui_group(K_WRAP, all, count); W_GAP(one) = 8; one }
+Widget* Grid   = fn(int columns, []Widget* list) {
+    if var count, all := list; false {}
+    let one := ui_group(K_GRID, all, count);
+    W_HIGH(one) = if columns > 0 : columns else 1; W_GAP(one) = 8;
+    one
+}
+-- One over the other. `at` says where one is; without it, it is in the top left.
+Widget* Stack  = fn([]Widget* list) { if var count, all := list; false {} ui_group(K_STACK, all, count) }
+
+Widget* Center   = fn(Widget* child) { ui_around(K_CENTER, child) }
+-- The rest of a Row or of a Column. With more than one, `flex` says how much is of each.
+Widget* Expanded = fn(Widget* child) { W_FLEX(child) = 1; child }
+Widget* Spacer   = fn() { let one := ui_new(K_SPACE); W_FLEX(one) = 1; one }
+Widget* Gap      = fn(int size) { let one := ui_new(K_SPACE); W_WIDTH(one) = size; W_HEIGHT(one) = size; one }
+Widget* Divider  = fn() { ui_new(K_DIVIDER) }
+
+-- What can have a color, a border, round corners, a shadow and a tap
+Widget* Box  = fn(Widget* child) { ui_around(K_BOX, child) }
+Widget* Card = fn(Widget* child) {
+    let one := ui_around(K_BOX, child);
+    W_FILL(one) = Raised(); W_RADIUS(one) = 12; W_LINE(one) = 1;
+    W_LEFT(one) = 16; W_TOP(one) = 16; W_RIGHT(one) = 16; W_BOTTOM(one) = 16;
+    one
+}
+-- Up and down, when the child is bigger than the room
+Widget* Scroll = fn(Widget* child) { ui_around(K_SCROLL, child) }
+
+-- A bar with a title over the rest of the window. `Scaffold("Title", body, Button(...))` has it in the bar.
+Widget* Scaffold = fn(c_strz title, Widget* body, []Widget* actions) {
+    if var count, all := actions; false {}
+    let bar := Row(Text(title)::size(20)::weight(600), Spacer()); let i := 0 as ulong;
+    while i < count { ui_append(bar, all[i]); i++; }
+    W_GAP(bar) = 8;
+    let top := Box(bar);
+    W_FILL(top) = Raised(); W_WIDTH(top) = ALL; W_LEFT(top) = 20; W_RIGHT(top) = 12; W_HEIGHT(top) = 60; W_ALIGN(top) = CENTER;
+    Column(top, Expanded(body))::cross(STRETCH)::width(ALL)::height(ALL)
+}
+
+-- ------------------------------------------------------------------------------- the others
+
+Widget* Text = fn(c_strz text) { let one := ui_new(K_TEXT); W_TEXT(one) = ui_keep(text); one }
+Widget* Textf = fn(c_strz format, []dyn) {
+    if var count, types, values := varargs; false {}
+    let mine := ui_mine(); let numbers := mine->3.* as ulong*;
+    numbers[0] = 0 as ulong;
+    io.format_into(mine->3.*, format, count, types, values);
+    io.out_byte(mine->3.*, 0 as byte);
+    Text(io.out_data(mine->3.*) as c_strz)
+}
+
+-- `tap` is a `void name = fn(self)`, of `who`. With `value` it also gets that number: `fn(self, int which)`.
+Widget* Button = fn(c_strz text, fn_ref tap, generic_ptr who) {
+    let one := ui_new(K_BUTTON);
+    W_TEXT(one) = ui_keep(text); W_WEIGHT(one) = 600; W_TAP(one) = tap; W_WHO(one) = who; W_TAPS(one) = true;
+    one
+}
+
+-- A drawing: "back" "forward" "up" "down" "left" "right" "open" "shut" "reload" "close" "add" "remove" "check" "home" "search"
+-- "star" "star_full" "menu" "more" "lock" "warning" "info" "download" "upload" "trash" "edit" "clock" "person" "folder" "file"
+-- "copy" "play" "pause" "sun" "settings" "globe". `size` and `color` are the ones of a text.
+Widget* Icon = fn(c_strz name) { let one := ui_new(K_ICON); W_ICON(one) = ui_keep(name); W_WIDTH(one) = 20; W_HEIGHT(one) = 20; one }
+Widget* IconButton = fn(c_strz name, fn_ref tap, generic_ptr who) { let one := Button("", tap, who); W_ICON(one) = ui_keep(name); W_LOOK(one) = 2; one }
+
+-- "# A title", "**bold**", lists, tables, links and code
+Widget* Markdown = fn(c_strz text) { let one := ui_new(K_MARKDOWN); W_TEXT(one) = ui_keep(text); one }
+-- For who waits
+Widget* Spinner = fn() { ui_new(K_SPINNER) }
+-- The values are copied
+Widget* ui_chart_of = fn(int* values, int count, int bars) {
+    let one := ui_new(K_CHART); let own := ui_take(count * 8 + 8 as ulong) as int*;
+    mem_copy(own as byte*, values as byte*, count * 8 as ulong);
+    W_TARGET(one) = own as generic_ptr; W_COUNT(one) = count; W_LOOK(one) = bars; W_WIDTH(one) = ALL;
+    one
+}
+Widget* LineChart = fn(int* values, int count) { ui_chart_of(values, count, 0) }
+Widget* BarChart  = fn(int* values, int count) { ui_chart_of(values, count, 1) }
+
+-- A small text with a color behind
+Widget* Badge  = fn(c_strz text, int color) { Text(text)::size(12)::weight(600)::color(WHITE)::pad(8, 2)::fill(color)::radius(10) }
+-- The first letter of a name, in a circle
+Widget* Avatar = fn(c_strz name, int size) {
+    let first := 1; let bytes := name.size() as int;
+    while first < bytes && .(name[first] as uint8 & 0xC0) == 0x80 { first++; }     -- a letter can have more than one byte
+    let letter := ui_take(8 as ulong); mem_copy(letter, name as byte*, .(if first < bytes : first else bytes) as ulong);
+    Text(letter as c_strz)::size(size / 2)::weight(600)::color(OnPrimary())::fill(Primary())::radius(size)::width(size)::height(size)::align(CENTER)::cross(CENTER)
+}
+-- A text that is on or off
+Widget* Chip = fn(c_strz text, bool* on) {
+    let row := Row(if on.* : Icon("check")::color(Primary())::width(16)::height(16) else nil as Widget*, Text(text)::color(if on.* : Primary() else Ink()))::gap(6);
+    row.pad(14, 7)::fill(if on.* : ui_mix(Surface(), Primary(), 20) else Surface())::border(if on.* : Primary() else Outline(), 1)::radius(18)::sets(on, !.(on.*))
+}
+-- A title that opens and closes what is under it
+Widget* Expander = fn(c_strz title, bool* open, Widget* inside) {
+    Column(
+        Row(Expanded(Text(title)::weight(600)), Icon(if open.* : "shut" else "open")::color(Faint()))::pad(12, 10)::radius(8)::sets(open, !.(open.*))::wide(),
+        if open.* : inside.pad(12, 4, 12, 12) else nil as Widget*,
+    )::cross(STRETCH)
+}
+-- Two sides, with a line between them that the mouse moves. `*left` is the width of the first one.
+Widget* Split = fn(int* left, Widget* first, Widget* second) {
+    if left.* < 60 { left.* = 60; }
+    let grip := ui_new(K_GRIP); W_TARGET(grip) = left as generic_ptr; W_HEIGHT(grip) = ALL;
+    Row(Box(first)::width(left.*)::tall(), grip, Expanded(Box(second)::tall()))::cross(START)::wide()::tall()
+}
+
+-- The room that there is now, in a `build`: for one column in a phone, and two in a window. It is made again when it changes.
+int ui_window_size = fn(bool high) {
+    let mine := ui_mine(); let window := mine->1.*;
+    if window == nil || !.(mine->5.*) { panic!("the size of the window is only known inside of a `build`"); }
+    if high : ui_height(window->0.*) else ui_width(window->0.*)
+}
+int WindowWidth  = fn() { ui_window_size(false) }
+int WindowHeight = fn() { ui_window_size(true) }
+
+-- These change the value that you give by themselves
+Widget* ui_toggle = fn(int kind, c_strz text) { let one := ui_new(kind); W_TEXT(one) = ui_keep(text); one }
+Widget* Checkbox = fn(c_strz text, bool* on) { let one := ui_toggle(K_CHECK, text); W_TARGET(one) = on as generic_ptr; W_TYPE(one) = T_BOOL; one }
+Widget* Switch   = fn(c_strz text, bool* on) { let one := ui_toggle(K_SWITCH, text); W_TARGET(one) = on as generic_ptr; W_TYPE(one) = T_BOOL; one }
+Widget* Radio    = fn(c_strz text, int* chosen, int value) {
+    let one := ui_toggle(K_RADIO, text);
+    W_TARGET(one) = chosen as generic_ptr; W_TYPE(one) = T_INT; W_OWN(one) = value;
+    one
+}
+Widget* Slider = fn(int* value, int low, int high) {
+    let one := ui_new(K_SLIDER);
+    W_TARGET(one) = value as generic_ptr; W_TYPE(one) = T_INT; W_LOW(one) = low; W_HIGH(one) = high;
+    one
+}
+-- A whole number, that is written or goes up and down with the keys
+Widget* Number = fn(int* value, int low, int high) {
+    let one := ui_new(K_NUMBER);
+    W_TARGET(one) = value as generic_ptr; W_TYPE(one) = T_INT; W_LOW(one) = low; W_HIGH(one) = high; W_WIDTH(one) = 110;
+    one
+}
+Widget* Dropdown = fn(int* chosen, []c_strz options) {
+    if var count, all := options; false {}
+    let one := ui_new(K_DROPDOWN);
+    W_TEXT(one) = ui_joined(all, count); W_TARGET(one) = chosen as generic_ptr; W_TYPE(one) = T_INT;
+    one
+}
+-- One in each line
+c_strz ui_joined = fn(c_strz* all, ulong count) {
+    let size := 0 as ulong; let i := 0 as ulong; let n := 0 as ulong;
+    while i < count { let text := all[i]; size += text.size() + 1; i++; }
+    let lines := ui_take(size + 1); i = 0 as ulong;
+    while i < count {
+        let text := all[i];
+        if i > 0 { lines[n] = 10 as byte; n++; }
+        mem_copy(lines + n, text as byte*, text.size());
+        n += text.size(); i++;
+    }
+    lines as c_strz
+}
+-- From 0 to 100, or less than 0 when nobody knows
+Widget* Progress = fn(int part) { let one := ui_new(K_PROGRESS); W_VALUE(one) = part; one }
+Widget* Image    = fn(c_strz path) { let one := ui_new(K_IMAGE); W_TEXT(one) = ui_keep(path); one }
+
+-- A button with a list: `chosen` is a `void name = fn(self, int which)`, from 0. A "-" is a line between two of them.
+Widget* Menu = fn(c_strz text, fn_ref chosen, generic_ptr who, []c_strz options) {
+    if var count, all := options; false {}
+    let one := ui_new(K_MENU);
+    W_TEXT(one) = ui_keep(text); W_WEIGHT(one) = 600; W_LOOK(one) = 2; W_HINT(one) = ui_joined(all, count);
+    one->39.* = chosen; one->40.* = who; one->41.* = true;
+    one
+}
+
+-- The items of a list with any number of them: only the ones that are seen exist. `item` is a
+-- `Widget* name = fn(self, int i)`, and all of them have the same height.
+Widget* List = fn(int count, int height, fn_ref item, generic_ptr who) {
+    let one := ui_new(K_LIST);
+    W_COUNT(one) = count; W_HIGH(one) = if height > 0 : height else 1; W_ITEM(one) = item; W_WHO(one) = who;
+    one
+}
+
+-- `*chosen` is the one that is open
+Widget* Tabs = fn(int* chosen, []c_strz names) {
+    if var count, all := names; false {}
+    let row := Row(); let i := 0 as ulong;
+    while i < count {
+        let open := chosen.* == i as int;
+        let line := Box(nil as Widget*)::height(3)::radius(2);
+        ui_append(row, Column(
+            Text(all[i])::weight(600)::color(if open : Primary() else Faint())::pad(16, 10, 16, 8), line.fill(if open : Primary() else Alpha(Primary(), 0))::animate(150),
+        )::cross(STRETCH)::snug()::picks(chosen, i as int));
+        i++;
+    }
+    row
+}
+
+-- `inside` over `body` while `*open` is true. A tap out of it closes it.
+Widget* Dialog = fn(Widget* body, bool* open, Widget* inside) {
+    let all := Stack(body.wide()::tall());
+    if open.* {
+        let card := Card(inside)::radius(16)::pad(24)::shadow(6);
+        W_BLOCKS(card) = true;
+        all.add(Center(card)::fill(Alpha(BLACK, 110))::sets(open, false)::wide()::tall());
+    }
+    all.wide()::tall()
+}
+
+-- Pages, one over the other: `Pages.init(::App.home, self)`, and in the `build`, `pages.show()`
+using Pages = |byte* `id:"stack"`, int `id:"count"`|;
+using ui_page = |fn_ref, generic_ptr|;
+const PAGES_MAX := 64;
+extend Pages {
+    Pages init = fn(fn_ref first, generic_ptr who) { let own := Pages { alloc(PAGES_MAX * 16 as ulong), 0 }; own.open(first, who); own }
+    void open = fn(self, fn_ref page, generic_ptr who) {
+        if self->1.* >= PAGES_MAX { panic!("too many pages are open"); }
+        let one := .(self->0.* + self->1.* * 16) as ui_page*;
+        one->0.* = page; one->1.* = who;
+        self->1.* += 1;
+    }
+    void back = fn(self) { if self->1.* > 1 { self->1.* -= 1; } }
+    void home = fn(self) { self->1.* = 1; }
+    bool is_home = fn(self) { self->1.* <= 1 }
+    Widget* show = fn(self) {
+        let one := .(self->0.* + .(self->1.* - 1) * 16) as ui_page*;
+        let made := ui_call(one->0.*, one->1.*) as Widget*;
+        W_KEY(made) = self->1.*;                        -- two pages are never the same one
+        made
+    }
+}
+
+-- The text of a `TextField`
+using Field = |text_buf `id:"buffer"`|;
+extend Field {
+    Field init = fn(c_strz text) { let own := text_buf.init(64 as ulong); own.push(text); return own,; }
+    Field init = fn() { Field.init("") }
+    void deinit = fn(self) { self->0.*.deinit(); }
+    c_strz text = fn(self) { self->0.*.as_cstr() }
+    ulong size = fn(self) { self->0.*.size() }
+    bool is_empty = fn(self) { self->0.*.size() == 0 }
+    void set = fn(self, c_strz text) { self->0.*.clear(); self->0.*.push(text); }
+    void clear = fn(self) { self->0.*.clear(); }
+}
+Widget* TextField = fn(Field* field, c_strz hint) {
+    let one := ui_new(K_FIELD);
+    W_TARGET(one) = field as generic_ptr; W_TYPE(one) = T_FIELD; W_HINT(one) = ui_keep(hint);
+    one
+}
+-- A day, as "2026-12-30", with a calendar
+Widget* DatePicker = fn(Field* day) { let one := ui_new(K_DATE); W_TARGET(one) = day as generic_ptr; W_TYPE(one) = T_FIELD; W_WIDTH(one) = 150; one }
+-- With more than one line
+Widget* TextArea = fn(Field* field, c_strz hint) {
+    let one := ui_new(K_AREA);
+    W_TARGET(one) = field as generic_ptr; W_TYPE(one) = T_FIELD; W_HINT(one) = ui_keep(hint);
+    one
+}
+
+-- ------------------------------------------------------------------------------- the web
+
+-- A page of the internet, that a `WebView` shows. It is Chromium (qt6-webengine), and it is only loaded by an app that
+-- has one. What it says about the page changes by itself; the functions that ask for something can be called from any
+-- event. A page can ask for the camera, the microphone or the place, and then the person decides.
+using Web = |
+    text_buf `id:"url"`,
+    text_buf `id:"title"`,
+    int      `id:"progress"`,                       -- 0 to 100
+    bool     `id:"loading"`,
+    bool     `id:"can_back"`,
+    bool     `id:"can_forward"`,
+    text_buf `id:"link"`,                           -- the one that is under the mouse
+    int      `id:"found"`,                          -- how many times what was looked for is there
+    bool     `id:"full"`,                           -- a video took the whole screen
+    int      `id:"zoom"`,
+    int      `id:"zoomed"`,
+    int      `id:"asked"`,                          -- what waits for the next build, or -1
+    int      `id:"number"`,
+    text_buf `id:"argument"`,
+    text_buf `id:"saved"`                           -- the name of the last download that ended
+|;
+extend Web {
+    Web init = fn() {
+        return text_buf.init(256 as ulong), text_buf.init(256 as ulong), 0, false, false, false, text_buf.init(256 as ulong), 0, false, 100, 100, -1, 0,
+            text_buf.init(256 as ulong), text_buf.init(64 as ulong);
+    }
+    void deinit = fn(self) { @for i in (0, 1, 6, 13, 14) { self->$i.*.deinit(); } }
+
+    c_strz url   = fn(self) { self->0.*.as_cstr() }
+    c_strz title = fn(self) { self->1.*.as_cstr() }
+    c_strz link  = fn(self) { self->6.*.as_cstr() }
+    c_strz saved = fn(self) { self->14.*.as_cstr() }
+    int progress = fn(self) { self->2.* }
+    int found = fn(self) { self->7.* }
+    int zoom = fn(self) { self->9.* }
+    @for |name, i| in (|is_loading, 3|, |can_back, 4|, |can_forward, 5|, |is_full, 8|) { bool $name = fn(self) { self->$i.* } }
+
+    void ask = fn(self, int what, int number, c_strz text) {
+        self->11.* = what; self->12.* = number; self->13.*.clear(); self->13.*.push(text);
+        ui_schedule();
+    }
+    -- "carla-lang.vercel.app", "https://...", or a file
+    void go = fn(self, c_strz address) { self.*.ask(0, 0, address); self->0.*.clear(); self->0.*.push(address); self->1.*.clear(); }
+    void html = fn(self, c_strz text) { self.*.ask(7, 0, text); }
+    @for |name, what| in (|back, 1|, |forward, 2|, |reload, 3|, |stop, 4|, |leave_full, 9|) { void $name = fn(self) { self.*.ask($what, 0, ""); } }
+    void find = fn(self, c_strz text) { self.*.ask(6, 0, text); }                   -- the next one; "" ends it
+    void find_before = fn(self, c_strz text) { self.*.ask(6, 1, text); }
+    void run = fn(self, c_strz script) { self.*.ask(8, 0, script); }                -- JavaScript
+    void set_zoom = fn(self, int part) { self->9.* = ui_within(part, 25, 500); ui_schedule(); }
+
+    void hear = fn(self, int what, int number, c_strz text) {
+        if what == 0 { self->0.*.clear(); self->0.*.push(text); }
+        if what == 1 { self->1.*.clear(); self->1.*.push(text); }
+        if what == 2 { self->2.* = number; }
+        if what == 3 { self->3.* = number != 0; }
+        if what == 4 { self->4.* = .(number & 1) != 0; self->5.* = .(number & 2) != 0; }
+        if what == 6 { self->6.*.clear(); self->6.*.push(text); }
+        if what == 7 { self->7.* = number; }
+        if what == 8 { self->8.* = number != 0; }
+        if what == 9 { self->14.*.clear(); self->14.*.push(text); if number != 0 { Notice("The file was saved"); } else { Notice("The file didn't come"); } }
+    }
+}
+-- With `on_open(::App.open, self)`, a link to another window calls `fn(self, c_strz url)`; without it, it opens here.
+-- A page that isn't in the tree ends. To keep one that isn't seen, as in the tabs of a browser, give it a `key` and `hide` it.
+Widget* WebView = fn(Web* web) { let one := ui_new(K_WEB); W_TARGET(one) = web as generic_ptr; W_WIDTH(one) = ALL; W_HEIGHT(one) = ALL; one }
+-- Before the first WebView: the cookies and the rest stay in ~/.local/share/<the program>/QtWebEngine/<name>. Without it, nothing is kept.
+void KeepWeb = fn(c_strz name) { let _m := ui_mine(); ui_web_name(name); }
+bool HasWeb = fn() { let _m := ui_mine(); ui_has_web() != 0 }
+
+-- A folder for what your app keeps, that is made if it isn't there. Valid until the next text that Qt gives.
+c_strz DataFolder = fn(c_strz name) { let _m := ui_mine(); ui_data_folder(name) }
+-- In the browser, or in the program of the file
+void OpenOut = fn(c_strz url) { ui_open_out(url); }
+
+-- `draw` is a `void name = fn(self, int width, int height)` that uses the `Draw...` ones. It runs again after each
+-- event. `on_point` gives where the mouse is, with the button down.
+Widget* Canvas = fn(fn_ref draw, generic_ptr who) { let one := ui_new(K_CANVAS); W_TAP(one) = draw; W_WHO(one) = who; one }
+void DrawBox    = fn(int x, int y, int width, int height, int radius, int color) { ui_draw_box(x, y, width, height, radius, color); }
+void DrawLine   = fn(int x, int y, int to_x, int to_y, int line, int color) { ui_draw_line(x, y, to_x, to_y, line, color); }
+void DrawCircle = fn(int x, int y, int radius, int color) { ui_draw_circle(x, y, radius, 0, color); }
+void DrawRing   = fn(int x, int y, int radius, int line, int color) { ui_draw_circle(x, y, radius, line, color); }
+void DrawText   = fn(int x, int y, c_strz text, int size, int color) { ui_draw_text(x, y, text, size, color); }
+
+-- ------------------------------------------------------------------------------- how each one is
+
+-- A Text, a Row and the others have no back and no tap: they go inside of a Box
+Widget* ui_as_box = fn(Widget* one) {
+    if W_KIND(one) == K_BOX : return one;
+    if W_NEXT(one) != nil { panic!("it is already inside of another widget"); }
+    let box := ui_around(K_BOX, one);
+    W_FLEX(box) = W_FLEX(one); W_KEY(box) = W_KEY(one); W_WIDTH(box) = W_WIDTH(one); W_HEIGHT(box) = W_HEIGHT(one);
+    W_AT(box) = W_AT(one); W_AT_X(box) = W_AT_X(one); W_AT_Y(box) = W_AT_Y(one);
+    W_FLEX(one) = 0; W_KEY(one) = 0; W_AT(one) = false;
+    box
+}
+
+-- After a value they need `::`, `Text("a")::size(20)::bold()`, and after a variable a `.`
+extend Widget* {
+    @for |name, field| in (|key, 1|, |width, 10|, |height, 11|, |flex, 16|, |gap, 17|, |align, 18|, |cross, 19|, |size, 21|, |weight, 22|, |color, 23|, |value, 33|) {
+        Widget* $name = fn(self, int number) { let one := self.*; one->$field.* = number; one }
+    }
+    -- All the width, or all the height, that there is
+    Widget* wide = fn(self) { let one := self.*; W_WIDTH(one) = ALL; one }
+    Widget* tall = fn(self) { let one := self.*; W_HEIGHT(one) = ALL; one }
+
+    -- Of a Column or a Row with `cross(STRETCH)`: as wide as the widest one inside, and not as all the room
+    Widget* snug = fn(self) { let one := self.*; W_SNUG(one) = true; one }
+
+    -- The room around what is inside
+    Widget* pad = fn(self, int left, int top, int right, int bottom) {
+        let one := self.*;
+        W_LEFT(one) = left; W_TOP(one) = top; W_RIGHT(one) = right; W_BOTTOM(one) = bottom;
+        one
+    }
+    Widget* pad = fn(self, int x, int y) { let one := self.*; one.pad(x, y, x, y) }
+    Widget* pad = fn(self, int size) { let one := self.*; one.pad(size, size, size, size) }
+
+    -- Texts
+    Widget* bold       = fn(self) { let one := self.*; W_WEIGHT(one) = 700; one }
+    Widget* side       = fn(self, int where) { let one := self.*; W_SIDE(one) = where; one }      -- START, CENTER or END
+    Widget* selectable = fn(self) { let one := self.*; W_PICKS(one) = true; one }
+
+    -- In a Button, before its text
+    Widget* icon = fn(self, c_strz name) { let one := self.*; W_ICON(one) = ui_keep(name); one }
+
+    -- It stays as it is, but nobody sees it and it takes no room
+    Widget* hide = fn(self, bool on) { let one := if W_KIND(self.*) >= K_BOX : self.* else ui_as_box(self.*); W_HIDE(one) = on; one }
+
+    -- The keys go to it when it appears
+    Widget* focus = fn(self) { let one := self.*; W_FOCUS(one) = true; one }
+
+    -- Of a WebView
+    Widget* on_open = fn(self, fn_ref call, generic_ptr who) { let one := self.*; one->42.* = call; one->43.* = who; one->44.* = true; one }
+
+    -- Buttons
+    Widget* outlined = fn(self) { let one := self.*; W_LOOK(one) = 1; one }
+    Widget* flat     = fn(self) { let one := self.*; W_LOOK(one) = 2; one }
+    Widget* tonal    = fn(self) { let one := self.*; W_LOOK(one) = 3; one }
+    Widget* danger   = fn(self) { let one := self.*; W_LOOK(one) = 4; one }
+
+    -- Anything: when it isn't a Box, it goes inside of a new one
+    Widget* fill   = fn(self, int color) { let one := ui_as_box(self.*); W_FILL(one) = color; one }
+    Widget* radius = fn(self, int size) { if W_KIND(self.*) == K_IMAGE { let own := self.*; W_RADIUS(own) = size; return own; } let one := ui_as_box(self.*); W_RADIUS(one) = size; one }
+    Widget* border = fn(self, int color, int line) { let one := ui_as_box(self.*); W_BORDER(one) = color; W_LINE(one) = line; one }
+    Widget* shadow = fn(self, int depth) { let one := ui_as_box(self.*); W_SHADOW(one) = depth; one }            -- 1 to 8
+    Widget* on_tap = fn(self, fn_ref tap, generic_ptr who) {
+        let one := ui_as_box(self.*);
+        W_TAP(one) = tap; W_WHO(one) = who; W_TAPS(one) = true;
+        one
+    }
+
+    -- A tap that only changes a value: `*to = value`
+    Widget* picks = fn(self, int* to, int value) { let one := ui_as_box(self.*); W_TARGET(one) = to as generic_ptr; W_TYPE(one) = T_INT; W_VALUE(one) = value; one }
+    Widget* sets  = fn(self, bool* to, bool value) { let one := ui_as_box(self.*); W_TARGET(one) = to as generic_ptr; W_TYPE(one) = T_BOOL; W_VALUE(one) = value as int; one }
+    -- The place, the size and the color of a Box go little by little to the new ones
+    Widget* animate = fn(self, int ms) { let one := ui_as_box(self.*); W_MS(one) = ms; one }
+
+    -- For the ones with a value: `fn(self, int now)`, or `fn(self, c_strz text)` in a field. The value already changed.
+    Widget* on_change = fn(self, fn_ref call, generic_ptr who) { let one := self.*; one->39.* = call; one->40.* = who; one->41.* = true; one }
+    -- The Enter of a TextField: `fn(self)`
+    Widget* on_submit = fn(self, fn_ref call, generic_ptr who) { let one := self.*; one->42.* = call; one->43.* = who; one->44.* = true; one }
+    -- Of a Canvas: `fn(self, int x, int y)`
+    Widget* on_point  = fn(self, fn_ref call, generic_ptr who) { let one := self.*; one->39.* = call; one->40.* = who; one->41.* = true; one }
+
+    Widget* disabled = fn(self, bool on) { let one := self.*; W_OFF(one) = on; one }
+    Widget* secret   = fn(self) { let one := self.*; W_SECRET(one) = true; one }                   -- a password
+    Widget* tip      = fn(self, c_strz text) { let one := self.*; W_TIP(one) = ui_keep(text); one }
+    -- In a Stack
+    Widget* at       = fn(self, int x, int y) { let one := self.*; W_AT(one) = true; W_AT_X(one) = x; W_AT_Y(one) = y; one }
+
+    -- One more, for a list: `let list := Column(); while ... { list.add(Text("...")); }`. Give a `key` to the ones that
+    -- can change their place: it is how one is known to be the same as before.
+    void add = fn(self, Widget* child) { ui_append(self.*, child); }
+}
+
+-- ------------------------------------------------------------------------------- what is different
+
+void ui_remove = fn(Widget* old) {
+    if old == nil : return;
+    if W_QT(old) != nil { ui_drop(W_QT(old)); return; }         -- the ones inside of it go too
+    let child := W_FIRST(old) as Widget*;
+    while child != nil { ui_remove(child); child = W_NEXT(child) as Widget*; }
+}
+
+-- The items of a List that are seen, with some more before and after
+void ui_fill = fn(Window* window, Widget* old, Widget* new) {
+    let high := W_HIGH(new); let count := W_COUNT(new); let seen := if old != nil && W_H(old) > 0 : W_H(old) else ui_height(window->0.*);
+    let first := ui_scrolled(W_QT(new)) / high - 3; let mine := ui_mine(); let was := mine->5.*;
+    let last := first + seen / high + 8;
+    if last > count { first -= last - count; last = count; }
+    if first < 0 { first = 0; }
+    mine->5.* = true;
+    while first < last {
+        let item := ui_call_item(W_ITEM(new), W_WHO(new), first) as Widget*;
+        W_KEY(item) = first + 1;
+        ui_append(new, item);
+        first++;
+    }
+    mine->5.* = was;
+}
+
+-- Gives the new one what the old one has in Qt, and changes there what isn't the same
+void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent) {
+    let kind := W_KIND(new); let inside := parent;
+    if kind >= K_BOX {
+        if old != nil {
+            W_QT(new) = W_QT(old);
+            W_ROOM(new) = W_ROOM(old); W_MW(new) = W_MW(old); W_MH(new) = W_MH(old);
+            W_X(new) = W_X(old); W_Y(new) = W_Y(old); W_W(new) = W_W(old); W_H(new) = W_H(old);
+        } else {
+            W_QT(new) = ui_make(kind, parent);
+            W_X(new) = -ALL;                                    -- nowhere yet
+            window->8.* = true;
+        }
+        let one := W_QT(new); let changed := false;
+        ui_bind(one, new as generic_ptr);
+        if kind == K_TEXT || kind == K_BUTTON || kind == K_MENU || kind == K_MARKDOWN || kind == K_CHECK || kind == K_SWITCH || kind == K_RADIO {
+            changed = ui_text(one, W_TEXT(new), W_SIZE(new), W_WEIGHT(new), W_COLOR(new), W_SIDE(new), W_LOOK(new), W_PICKS(new) as int) != 0;
+        }
+        if kind == K_BOX || kind == K_IMAGE { ui_box(one, W_FILL(new), W_RADIUS(new), W_BORDER(new), W_LINE(new), W_SHADOW(new), if W_BLOCKS(new) : 2 else .(W_TAPS(new) || W_TYPE(new) != T_NONE) as int, W_MS(new)); }
+        if kind == K_IMAGE { changed = ui_image(one, W_TEXT(new)) != 0; }
+        if kind == K_BUTTON || kind == K_ICON || kind == K_MENU { if ui_icon(one, W_ICON(new), W_COLOR(new)) != 0 { changed = true; } }
+        if kind == K_CHART { ui_chart(one, W_TARGET(new) as int*, W_COUNT(new), W_LOOK(new)); }
+        if kind == K_WEB {
+            let web := W_TARGET(new) as Web*;
+            if web->11.* >= 0 { let what := web->11.*; web->11.* = -1; ui_web(one, what, web->12.*, web->13.*.as_cstr()); }
+            if web->9.* != web->10.* { web->10.* = web->9.*; ui_web(one, 5, web->9.*, ""); }
+        }
+        if kind == K_MENU { _ = ui_options(one, W_HINT(new)); }
+        if kind == K_LIST { ui_fill(window, old, new); }
+        if kind == K_DROPDOWN { changed = ui_options(one, W_TEXT(new)) != 0; }
+        if W_TYPE(new) == T_FIELD { let field := W_TARGET(new) as Field*; ui_field(one, field.*.text(), W_HINT(new), W_SECRET(new) as int); }
+        if W_TYPE(new) == T_BOOL { let on := W_TARGET(new) as bool*; ui_value(one, on.* as int, 0, 1); }
+        if W_TYPE(new) == T_INT {
+            let number := W_TARGET(new) as int*;
+            if kind == K_RADIO { ui_value(one, .(number.* == W_OWN(new)) as int, 0, 1); } else { ui_value(one, number.*, W_LOW(new), W_HIGH(new)); }
+        }
+        if kind == K_PROGRESS { ui_value(one, W_VALUE(new), 0, 100); }
+        if kind == K_CANVAS { ui_repaint(one); }
+        ui_state(one, .(!.(W_OFF(new))) as int, W_TIP(new));
+        if changed { W_ROOM(new) = -1; }
+        if old == nil && W_FOCUS(new) { ui_focus(one); }
+        inside = ui_inside(one);
+    }
+
+    -- The first old one that nobody took yet, with the same kind and the same key
+    let start := nil as Widget*;
+    if old != nil { start = W_FIRST(old) as Widget*; }
+    let child := W_FIRST(new) as Widget*;
+    while child != nil {
+        while start != nil && W_USED(start) { start = W_NEXT(start) as Widget*; }
+        let known := start;
+        while known != nil && .(W_USED(known) || W_KIND(known) != W_KIND(child) || W_KEY(known) != W_KEY(child)) { known = W_NEXT(known) as Widget*; }
+        if known != nil {
+            W_USED(known) = true;
+            if known != start { window->8.* = true; }
+        }
+        ui_update(window, known, child, inside);
+        child = W_NEXT(child) as Widget*;
+    }
+    while start != nil { if !.(W_USED(start)) { ui_remove(start); } start = W_NEXT(start) as Widget*; }
+}
+
+-- ------------------------------------------------------------------------------- where each one goes
+
+int ui_within = fn(int value, int low, int high) { if value > high : return high; if value < low : return low; value }
+
+-- The room goes down and the sizes come up, as in Flutter. The width will be from `min_w` to `max_w`, and the same with
+-- the height; ALL in a maximum is "as much as you want". The places of the ones inside are from the corner of `one`.
+void ui_layout = fn(Widget* one, int min_w, int max_w, int min_h, int max_h) {
+    if W_HIDE(one) { W_W(one) = 0; W_H(one) = 0; return; }
+    let kind := W_KIND(one);
+    let low_w := min_w; let high_w := max_w; let low_h := min_h; let high_h := max_h;
+    -- "all of it", where there is no end, is what it needs
+    if W_WIDTH(one) >= 0 && .(W_WIDTH(one) < ALL || max_w < ALL) { low_w = ui_within(W_WIDTH(one), min_w, max_w); high_w = low_w; }
+    if W_HEIGHT(one) >= 0 && .(W_HEIGHT(one) < ALL || max_h < ALL) { low_h = ui_within(W_HEIGHT(one), min_h, max_h); high_h = low_h; }
+    let pad_w := W_LEFT(one) + W_RIGHT(one); let pad_h := W_TOP(one) + W_BOTTOM(one);
+    let room_w := if high_w >= ALL : ALL else ui_within(high_w - pad_w, 0, ALL);
+    let room_h := if high_h >= ALL : ALL else ui_within(high_h - pad_h, 0, ALL);
+    let w := 0; let h := 0;                                     -- of what is inside
+    let first := W_FIRST(one) as Widget*;
+
+    if kind == K_COLUMN || kind == K_ROW {
+        if var got_w, got_h := ui_line(one, kind == K_ROW, ui_within(low_w - pad_w, 0, ALL), room_w, ui_within(low_h - pad_h, 0, ALL), room_h); true { w = got_w; h = got_h; }
+    }
+    else if kind == K_WRAP || kind == K_GRID {
+        if var got_w, got_h := ui_lines(one, room_w); true { w = got_w; h = got_h; }
+    }
+    else if kind == K_LIST {
+        w = if room_w < ALL : room_w else 240; h = if room_h < ALL : room_h else 160;
+        let child := first; let high := W_HIGH(one); let end := 0; let from := ui_scrolled(W_QT(one));
+        while child != nil {
+            let i := W_KEY(child) - 1;
+            ui_layout(child, w - 10, w - 10, high, high);
+            W_X(child) = 0; W_Y(child) = i * high - from; end = i + 1;
+            child = W_NEXT(child) as Widget*;
+        }
+        -- the window grew, and there is room for more of them
+        if end < W_COUNT(one) && end * high < from + h { ui_schedule(); }
+    }
+    else if kind == K_SCROLL {
+        if first != nil {
+            ui_layout(first, if room_w < ALL : room_w else 0, room_w, 0, ALL);
+            if W_H(first) > room_h && room_w < ALL { ui_layout(first, room_w - 10, room_w - 10, 0, ALL); }     -- the bar
+            W_X(first) = 0; W_Y(first) = 0;
+            w = if room_w < ALL : room_w else W_W(first);
+            h = if W_H(first) > room_h : room_h else W_H(first);
+        }
+    }
+    else if first != nil {
+        -- a Box, a Center and a Stack
+        let child := first;
+        while child != nil {
+            ui_layout(child, 0, room_w, 0, room_h);
+            let x := if W_AT(child) : W_AT_X(child) else 0; let y := if W_AT(child) : W_AT_Y(child) else 0;
+            if x + W_W(child) > w { w = x + W_W(child); }
+            if y + W_H(child) > h { h = y + W_H(child); }
+            child = W_NEXT(child) as Widget*;
+        }
+        if kind == K_CENTER { if room_w < ALL { w = room_w; } if room_h < ALL { h = room_h; } }
+    }
+    else if kind >= K_BOX && kind != K_BOX {
+        if W_ROOM(one) != room_w { ui_measure(W_QT(one), room_w, one->51, one->52); W_ROOM(one) = room_w; }
+        w = W_MW(one); h = W_MH(one);
+        let grows := kind == K_FIELD || kind == K_AREA || kind == K_SLIDER || kind == K_PROGRESS || kind == K_DIVIDER;
+        if grows && room_w < ALL { w = room_w; }
+        -- a picture keeps its shape when only one of the sides was asked for
+        if kind == K_IMAGE && W_WIDTH(one) < 0 && W_HEIGHT(one) >= 0 && h > 0 { w = ui_within(w * room_h / h, 0, room_w); }
+        if kind == K_IMAGE && W_WIDTH(one) >= 0 && W_HEIGHT(one) < 0 && w > 0 { h = h * room_w / w; }
+    }
+
+    W_W(one) = ui_within(w + pad_w, low_w, high_w);
+    W_H(one) = ui_within(h + pad_h, low_h, high_h);
+
+    let inner_w := W_W(one) - pad_w; let inner_h := W_H(one) - pad_h;
+    if kind == K_CENTER || kind == K_BOX || kind == K_STACK {
+        let child := first;
+        while child != nil {
+            let x := 0; let y := 0;
+            if W_AT(child) { x = W_AT_X(child); y = W_AT_Y(child); }
+            else {
+                -- in a Box, `align` is from top to bottom and `cross` from left to right
+                let down := if kind == K_CENTER : CENTER else W_ALIGN(one); let over := if kind == K_CENTER : CENTER else W_CROSS(one);
+                x = ui_spot(over, inner_w - W_W(child)); y = ui_spot(down, inner_h - W_H(child));
+            }
+            W_X(child) = x + W_LEFT(one); W_Y(child) = y + W_TOP(one);
+            child = W_NEXT(child) as Widget*;
+        }
+    }
+    else if kind != K_SCROLL && kind != K_LIST {
+        let child := first;
+        while child != nil { W_X(child) += W_LEFT(one); W_Y(child) += W_TOP(one); child = W_NEXT(child) as Widget*; }
+    }
+}
+int ui_spot = fn(int align, int left) { if align == CENTER : return left / 2; if align == END : return left; 0 }
+
+-- A Row and a Column are the same with the sides changed. "Along" is where they go, and "across" is the other side.
+|int, int| ui_line = fn(Widget* one, bool row, int min_w, int max_w, int min_h, int max_h) {
+    if W_SNUG(one) {
+        let cross := W_CROSS(one); W_SNUG(one) = false; W_CROSS(one) = START;
+        if var w, h := ui_line(one, row, min_w, max_w, min_h, max_h); true {
+            W_CROSS(one) = cross;
+            let size := if row : ui_line(one, true, min_w, max_w, min_h, h) else ui_line(one, false, min_w, w, min_h, max_h);
+            W_SNUG(one) = true;
+            return size;
+        }
+    }
+    let along_min := if row : min_w else min_h; let along := if row : max_w else max_h;
+    let across_min := if row : min_h else min_w; let across := if row : max_h else max_w;
+    let stretch := W_CROSS(one) == STRETCH && across < ALL;
+    let low := if stretch : across else 0;
+    let used := 0; let wide := 0; let flex := 0; let count := 0; let child := W_FIRST(one) as Widget*;
+    while child != nil {
+        count++;
+        if W_HIDE(child) { W_FLEX(child) = 0; }
+        if W_FLEX(child) > 0 && along < ALL { flex += W_FLEX(child); }
+        child = W_NEXT(child) as Widget*;
+    }
+    if count > 1 { used = W_GAP(one) * .(count - 1); }
+    -- first the ones that know their size, and then the others share what is left
+    @for turn in (0, 1) {
+        child = W_FIRST(one) as Widget*;
+        while child != nil {
+            let shares := W_FLEX(child) > 0 && along < ALL;
+            if $turn == 0 && !shares {
+                let left := if along >= ALL : ALL else ui_within(along - used, 0, ALL);
+                if row { ui_layout(child, 0, left, low, across); used += W_W(child); } else { ui_layout(child, low, across, 0, left); used += W_H(child); }
+            }
+            if $turn == 1 && shares {
+                let part := ui_within(along - used, 0, ALL) * W_FLEX(child) / flex;
+                if row { ui_layout(child, part, part, low, across); } else { ui_layout(child, low, across, part, part); }
+                used += part; flex -= W_FLEX(child);
+            }
+            if .($turn == 1) == shares {
+                let other := if row : W_H(child) else W_W(child);
+                if other > wide { wide = other; }
+            }
+            child = W_NEXT(child) as Widget*;
+        }
+    }
+    let size := used;
+    if W_ALIGN(one) != START && along < ALL { size = along; }
+    size = if size < along_min : along_min else size;
+    if wide < across_min { wide = across_min; }
+
+    let align := W_ALIGN(one); let left := size - used; let at := ui_spot(align, left); let more := 0;
+    if left < 0 { at = 0; left = 0; }
+    if align == BETWEEN && count > 1 { more = left / .(count - 1); }
+    if align == AROUND && count > 0 { more = left / count; at = more / 2; }
+    child = W_FIRST(one) as Widget*;
+    while child != nil {
+        let other := if row : W_H(child) else W_W(child);
+        let over := ui_spot(W_CROSS(one), wide - other);
+        if row { W_X(child) = at; W_Y(child) = over; at += W_W(child); } else { W_X(child) = over; W_Y(child) = at; at += W_H(child); }
+        at += W_GAP(one) + more;
+        child = W_NEXT(child) as Widget*;
+    }
+    if row { return size, wide; }
+    return wide, size;
+}
+
+|int, int| ui_lines = fn(Widget* one, int room) {
+    let gap := W_GAP(one); let grid := W_KIND(one) == K_GRID; let columns := W_HIGH(one);
+    let x := 0; let y := 0; let line := 0; let widest := 0; let i := 0; let child := W_FIRST(one) as Widget*;
+    let cell := if grid && room < ALL : .(room - gap * .(columns - 1)) / columns else ALL;
+    while child != nil {
+        if grid && cell < ALL { ui_layout(child, cell, cell, 0, ALL); } else { ui_layout(child, 0, room, 0, ALL); }
+        let full := if grid : i % columns == 0 else x + W_W(child) > room;
+        if i > 0 && full { x = 0; y += line + gap; line = 0; }
+        W_X(child) = x; W_Y(child) = y;
+        x += W_W(child) + gap;
+        if W_H(child) > line { line = W_H(child); }
+        if x - gap > widest { widest = x - gap; }
+        i++;
+        child = W_NEXT(child) as Widget*;
+    }
+    return widest, y + line;
+}
+
+-- `x` and `y` are where the parent is, in what of Qt has them inside. `W_X` and `W_Y` stay as they are in the tree.
+void ui_put = fn(Widget* one, int x, int y, bool order) {
+    let at_x := x + W_X(one); let at_y := y + W_Y(one);
+    if W_HIDE(one) { ui_hide(W_QT(one), 1); return; }
+    if W_QT(one) != nil {
+        -- the padding of a Box is inside of it, and the one of the others is around
+        if W_KIND(one) == K_BOX { ui_place(W_QT(one), at_x, at_y, W_W(one), W_H(one)); }
+        else { ui_place(W_QT(one), at_x + W_LEFT(one), at_y + W_TOP(one), W_W(one) - W_LEFT(one) - W_RIGHT(one), W_H(one) - W_TOP(one) - W_BOTTOM(one)); }
+        if order { ui_raise(W_QT(one)); }
+        at_x = 0; at_y = 0;
+        if W_KIND(one) == K_LIST { ui_inside_size(W_QT(one), W_W(one) - 10, W_COUNT(one) * W_HIGH(one)); }
+        if W_KIND(one) == K_SCROLL && W_FIRST(one) != nil { let inside := W_FIRST(one) as Widget*; ui_inside_size(W_QT(one), W_W(inside), W_H(inside)); }
+    }
+    let child := W_FIRST(one) as Widget*;
+    while child != nil { ui_put(child, at_x, at_y, order); child = W_NEXT(child) as Widget*; }
+}
+
+void ui_arrange = fn(Window* window) {
+    let root := window->1.*;
+    if root == nil : return;
+    let w := ui_width(window->0.*); let h := ui_height(window->0.*);
+    ui_layout(root, w, w, h, h);
+    W_X(root) = 0; W_Y(root) = 0;
+    ui_put(root, 0, 0, window->8.*);
+    window->8.* = false;
+}
+
+-- ------------------------------------------------------------------------------- the windows
+
+void ui_build = fn(Window* window) {
+    let mine := ui_mine();
+    mine->1.* = window; mine->5.* = true;
+    let new := ui_call(window->4.*, window->5.*) as Widget*;
+    mine->5.* = false;
+    if new == nil { panic!("a `build` gave no widget"); }
+    let old := window->1.*; let same := false;
+    if old != nil { same = W_KIND(old) == W_KIND(new) && W_KEY(old) == W_KEY(new); }
+    ui_freeze(window->0.*, 1);
+    if !same { ui_remove(old); }
+    ui_update(window, if same : old else nil as Widget*, new, window->0.*);
+    window->1.* = new;
+    -- the old tree isn't used anymore: its memory is for the next one
+    let was := window->2.*; window->2.* = window->3.*; window->3.* = was;
+    window->3.*.reset();
+    ui_arrange(window);
+    ui_freeze(window->0.*, 0);
+}
+
+void ui_all = fn() {
+    let mine := ui_mine(); let before := nil as Window*; let window := mine->0.*;
+    while window != nil {
+        let next := window->6.* as Window*;
+        if window->7.* {
+            if before == nil { mine->0.* = next; } else { before->6.* = next as generic_ptr; }
+            window->2.*.deinit(); window->3.*.deinit();
+            dump(window as byte*);
+        } else { ui_build(window); before = window; }
+        window = next;
+    }
+}
+
+-- All that comes from Qt. The numbers of `Event` in lib/ui.cpp.
+void ui_event = fn(int event, generic_ptr node, int number, c_strz text, generic_ptr call) {
+    if event == 0 { ui_all(); return; }
+    -- the `build` may look at the size too
+    if event == 1 { let window := node as Window*; ui_arrange(window); ui_schedule(); return; }
+    if event == 7 { let window := node as Window*; window->7.* = true; ui_schedule(); return; }
+    if event == 5 { let work := call as fn_ref; fn work(node); ui_schedule(); return; }
+
+    let one := node as Widget*;
+    if event == 3 && W_KIND(one) == K_WEB {
+        let web := W_TARGET(one) as Web*; let what := number & 15; let open := one->42.*; let who := one->43.*;
+        if what == 5 { if one->44.* { fn open(who, text); } else { web.*.go(text); } }
+        else { web.*.hear(what, number >> 4, text); }
+        ui_schedule();
+        return;
+    }
+    if event == 3 && W_KIND(one) == K_GRIP { let width := W_TARGET(one) as int*; width.* += number; ui_schedule(); return; }
+    if event == 6 { let draw := W_TAP(one); fn draw(W_WHO(one), number & 0xFFFFFFFF, number >> 32); return; }
+    if event == 2 && W_KIND(one) == K_CANVAS {
+        if one->41.* { let point := one->39.*; fn point(one->40.*, number << 32 >> 32, number >> 32); ui_schedule(); }
+        return;
+    }
+    if event == 8 { ui_schedule(); return; }
+    if event == 2 {
+        let tap := W_TAP(one);
+        if W_TYPE(one) == T_INT { let to := W_TARGET(one) as int*; to.* = W_VALUE(one); }
+        if W_TYPE(one) == T_BOOL { let to := W_TARGET(one) as bool*; to.* = W_VALUE(one) != 0; }
+        if W_TAPS(one) { fn tap(W_WHO(one), W_VALUE(one)); }
+    }
+    if event == 3 {
+        let kind := W_TYPE(one); let now := number;
+        if W_KIND(one) == K_RADIO { now = W_OWN(one); }
+        if kind == T_INT { let to := W_TARGET(one) as int*; to.* = now; }
+        if kind == T_BOOL { let to := W_TARGET(one) as bool*; to.* = now != 0; }
+        if kind == T_FIELD { let to := W_TARGET(one) as Field*; to.*.set(text); }
+        if one->41.* {
+            let change := one->39.*;
+            if kind == T_FIELD { fn change(one->40.*, text); } else { fn change(one->40.*, now); }
+        }
+    }
+    if event == 4 && one->44.* { let submit := one->42.*; fn submit(one->43.*); }
+    ui_schedule();
+}
+
+-- `build` is a `Widget* name = fn(self)`, and `who` is the `self` that it gets. Before `RunApp`, or from an event.
+Window* OpenWindow = fn(c_strz title, int width, int height, fn_ref build, generic_ptr who) {
+    let mine := ui_mine();
+    let window := alloc(@sizeof(Window) as ulong) as Window*;
+    window->2.* = arena.init(16384 as ulong); window->3.* = arena.init(16384 as ulong);
+    window->4.* = build; window->5.* = who; window->6.* = mine->0.* as generic_ptr;
+    mine->0.* = window;
+    window->0.* = ui_window(window as generic_ptr, title, width, height);
+    ui_build(window);
+    ui_show(window->0.*);
+    window
+}
+
+-- They can't be used after the window closes
+extend Window* {
+    void close = fn(self) { let window := self.*; if !.(window->7.*) { ui_close(window->0.*); } }
+    void title = fn(self, c_strz text) { let window := self.*; ui_title(window->0.*, text); }
+    -- "Ctrl+S": calls `fn(self)` of `who`
+    void shortcut = fn(self, c_strz keys, fn_ref call, generic_ptr who) { let window := self.*; ui_shortcut(window->0.*, keys, call, who); }
+    bool save_picture = fn(self, c_strz path) { let window := self.*; ui_picture(window->0.*, path) != 0 }
+    void resize = fn(self, int width, int height) { let window := self.*; ui_resize(window->0.*, width, height); }
+}
+
+-- Shows the window, and returns when all of them are closed
+void RunApp = fn(c_strz title, int width, int height, fn_ref build, generic_ptr who) { _ = OpenWindow(title, width, height, build, who); ui_run(); }
+void RunWindows = fn() { ui_run(); }
+-- For who has its own loop, as a test: the web keeps its cookies here. `RunApp` already does it.
+void EndApp = fn() { ui_end(); }
+void Quit = fn() { ui_quit(); }
+
+-- Builds again soon. From any thread.
+void Refresh = fn() {
+    constexpr(runa: arch == "wasm64") { ui_schedule(); return; }
+    let one := 1 as uint64;
+    constexpr(runa: arch == x86_64) { _ = syscall! 0x1(ui_wake_file(), &one, 8); }
+    constexpr(runa: arch ~= x86_64 and arch ~= "wasm64") { _ = syscall! 0x40(ui_wake_file(), &one, 8); }
+}
+-- Calls `fn(self)` of `who` each `ms`, or once after them
+void Every = fn(int ms, fn_ref call, generic_ptr who) { let _m := ui_mine(); ui_timer(ms, 1, call, who); }
+void After = fn(int ms, fn_ref call, generic_ptr who) { let _m := ui_mine(); ui_timer(ms, 0, call, who); }
+
+-- They wait for the answer, from an event. The text is valid until the next one, and it is "" when somebody cancels.
+-- A filter is "Images (*.png *.jpg);;All (*)".
+void Message = fn(c_strz title, c_strz text) { ui_message(title, text); }
+bool Ask = fn(c_strz title, c_strz text) { ui_ask(title, text) != 0 }
+c_strz PickFile = fn(c_strz title, c_strz filter) { ui_open_file(title, filter) }
+c_strz PickSave = fn(c_strz title, c_strz filter) { ui_save_file(title, filter) }
+-- A line in the bottom of the window for 3 seconds
+void Notice = fn(c_strz text) { let _m := ui_mine(); ui_notice(text); }
+-- The keys go to a widget that is already there, found by its text or by its hint
+bool FocusOn = fn(c_strz text) { ui_focus_on(text) != 0 }
+c_strz Clipboard = fn() { ui_clipboard() }
+void SetClipboard = fn(c_strz text) { ui_set_clipboard(text); }
+
+-- ------------------------------------------------------------------------------- tests of an app
+-- With `OpenWindow` and without `RunApp`. `QT_QPA_PLATFORM=offscreen` does it without a screen.
+
+-- A widget is found by its text, or by its hint. They give false when it isn't there.
+bool Tap   = fn(c_strz text) { ui_tap(text) != 0 }
+bool Type  = fn(c_strz text, c_strz keys) { ui_type(text, keys) != 0 }      -- over what is in the field; \n is the Enter
+bool Shows = fn(c_strz text) { ui_has(text) != 0 }
+void Settle = fn() { ui_settle(); }
