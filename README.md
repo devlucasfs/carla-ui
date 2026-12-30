@@ -1,6 +1,6 @@
 # carla-ui
 
-Apps for Linux, the web and Android in Carla, in the style of Flutter: you say how the window is for the values of now, and the library changes only what is different. On the desktop Qt 6 draws it; in the web, and in Android, it is HTML, CSS and JavaScript, with no Qt.
+Apps for Linux, Windows, the web and Android in Carla, in the style of Flutter: you say how the window is for the values of now, and the library changes only what is different. On the desktop Qt 6 draws it; in the web, and in Android, it is HTML, CSS and JavaScript, with no Qt.
 
 ![All the widgets, light and dark](pictures/gallery.png)
 
@@ -54,6 +54,15 @@ carla build -m example/gallery.crl && ./target/x86_64-linux/native-bin/bin   # a
 carla build -m example/chess/main.crl && ./target/x86_64-linux/native-bin/bin   # chess, for two or against the computer
 carla build -m example/browser/main.crl && ./target/x86_64-linux/native-bin/bin   # a web browser
 ```
+
+## In Windows
+
+```sh
+carla build -t x86_64-windows
+./local-packages/carla-ui/windows/pack.sh --name "My app"          # target/My app.zip
+```
+
+The `.zip` has the program and the Qt that it needs: who gets it opens the `.exe`, with nothing to install. Both commands also run in Linux, that needs MinGW-w64 to link (`mingw-w64-gcc` in Arch, `gcc-mingw-w64-x86-64` in Debian and Ubuntu). There is no `WebView` there: Qt WebEngine isn't made for MinGW.
 
 ## In the web
 
@@ -146,9 +155,10 @@ A menu is `Tap("Menu")` and then `Tap("Copy")`. `Type("Your name", "Ana\n")` use
 
 - **Animations** of what appears and goes away: only the ones of a `Box` that stays.
 - **A `WebView` in the tests without a GPU** needs `QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu`, and the page is white in `save_picture`.
-- **Windows and macOS.** The bridge of Qt is only for Linux on x86_64: there, use the web.
+- **macOS, and ARM64 in the desktop.** The bridge of Qt is for Linux and Windows on x86_64: there, use the web.
+- **A `WebView` in Windows.**
 - **A native Android**, with the widgets of the system: it is a page.
 
 ## How it is made
 
-`include.h.crl` has the tree, what is different between two trees, the layout, and the colors. `lib/ui.cpp` is the bridge: the windows of Qt, the controls, the painting and the size of a text. `lib/web.cpp` is the one of the web pages. `lib/web/ui.js` and `ui.css` have the same functions as `ui.cpp`, with elements of HTML.
+`include.h.crl` has the tree, what is different between two trees, the layout, and the colors. `lib/ui.cpp` is the bridge: the windows of Qt, the controls, the painting and the size of a text. `windows/build.sh` makes the one of Windows from the same file. `lib/web.cpp` is the one of the web pages. `lib/web/ui.js` and `ui.css` have the same functions as `ui.cpp`, with elements of HTML.

@@ -121,7 +121,7 @@ void places = fn(Score* score) {
     v->0.* = 10; Refresh(); Settle(); score.*.place("a", 0, 60, 300, 140); window.resize(400, 300); score.*.place("a", 0, 60, 400, 240); window.resize(300, 200);
     v->0.* = 11; Refresh(); Settle(); score.*.place("a", 0, 60, 50, 20);
     v->0.* = 12; Refresh(); Settle(); score.*.place("a", 0, 0, 300, 200);
-    v->0.* = 13; Refresh(); Settle(); score.*.place("a", 6, 90, -1, -1); score.*.check("a flex that became a box", x_of("b") == 100);
+    v->0.* = 13; Refresh(); Settle(); score.*.same("the middle", x_of("a"), 6); score.*.check("and from top to bottom, for any font", y_of("a") > 87 && y_of("a") < 94); score.*.check("a flex that became a box", x_of("b") == 100);
     window.close(); Settle();
 }
 
@@ -308,7 +308,7 @@ bool has_keys = fn(c_strz text) { ui_has_focus(text) != 0 }
 
 int memory_now = fn() {
     constexpr(runa: arch == "wasm64") { return __wasm_memory_size() * 64; }
-    constexpr(runa: arch ~= "wasm64") {
+    constexpr(runa: arch ~= "wasm64" and os ~= Windows) {
         let f := syscall! 0x101(-100, "/proc/self/statm", 0, 0); let text := .[byte; 128] { :: }; let p := &text as byte*;
         let n := syscall! 0x0(f, p, 127); _ = syscall! 0x3(f);
         let line := text_at(p, n as ulong); let rest := line.after(" "); let own := rest.before(" ");

@@ -1,19 +1,27 @@
 // The bridge between Carla and Qt 6. It only has what needs Qt: windows, native controls, painting and the size of
 // a text. The tree of widgets, what changed in it and where each one goes are in ../include.h.crl.
 //
-// A `long` is the `int` of Carla. Everything runs in the main thread.
+// An `Int` is the `int` of Carla. Everything runs in the main thread.
 
 #include <QtWidgets>
+#ifdef _WIN32
+// not windows.h, that has names of ours
+extern "C" __declspec(dllimport) unsigned long __stdcall GetConsoleProcessList(unsigned long* list, unsigned long room);
+extern "C" __declspec(dllimport) int __stdcall FreeConsole();
+#else
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#endif
+
+using Int = qint64;     // a `long` of Windows has 32 bits
 
 // The same numbers of include.h.crl
 enum Kind { BOX = 10, TEXT, BUTTON, FIELD, AREA, CHECK, SWITCH, RADIO, SLIDER, DROPDOWN, PROGRESS, IMAGE, CANVAS, SCROLL, DIVIDER, LIST, MENU, ICON, NUMBER, DATE, MARKDOWN, SPINNER, CHART, GRIP, WEB };
 enum Event { BUILD, LAYOUT, TAP, CHANGE, SUBMIT, CALL, PAINT, CLOSE, SCROLLED };
 enum Look { FILLED, OUTLINED, FLAT, TONAL, DANGER };
 
-using Dispatch = void (*)(long event, void* node, long a, const char* text, void* extra);
+using Dispatch = void (*)(Int event, void* node, Int a, const char* text, void* extra);
 
 namespace {
 Dispatch dispatch = nullptr;
@@ -26,7 +34,7 @@ QByteArray lent;        // the last text given to Carla
 
 struct Theme { QColor primary, on_primary, surface, raised, ink, faint, outline, danger; } theme;
 
-QColor argb(long value) { return QColor::fromRgba(QRgb(value)); }
+QColor argb(Int value) { return QColor::fromRgba(QRgb(value)); }
 QColor mix(QColor a, QColor b, double part) {
     auto one = [&](int x, int y) { return int(x + (y - x) * part); };
     return QColor(one(a.red(), b.red()), one(a.green(), b.green()), one(a.blue(), b.blue()));
@@ -43,7 +51,7 @@ struct Bound {
     void* node = nullptr;
     bool ring = false;      // it has the focus, and it was the keyboard that gave it
     virtual ~Bound() = default;
-    void send(Event event, long value = 0, const char* text = nullptr) {
+    void send(Event event, Int value = 0, const char* text = nullptr) {
         if (!node || quiet) return;
         // The last event may have moved what the tree points to, so the tree is made again before this one uses it. Not
         // with a text: its place never moves, and a build now would put the old text back.
@@ -112,7 +120,7 @@ template <class T> T* keep(T* one) {
     return one;
 }
 
-QFont font_of(long size, long weight) {
+QFont font_of(Int size, Int weight) {
     QFont font = QApplication::font();
     font.setPixelSize(size > 0 ? int(size) : 14);
     font.setWeight(QFont::Weight(weight > 0 ? int(weight) : 400));
@@ -323,10 +331,10 @@ struct Date : QDateEdit, Bound {
 
 // The page is of lib/web.cpp, that is only opened by the first one of these
 struct Web : QWidget, Bound {
-    using Say = void (*)(void*, long, long, const char*);
+    using Say = void (*)(void*, Int, Int, const char*);
     static inline void (*start)(const char*) = nullptr;
     static inline QWidget* (*make)(QWidget*, void*, Say) = nullptr;
-    static inline void (*act)(QWidget*, long, long, const char*) = nullptr;
+    static inline void (*act)(QWidget*, Int, Int, const char*) = nullptr;
     static inline void (*end)() = nullptr;
     static inline QByteArray name;
     QWidget* view = nullptr;
@@ -336,29 +344,31 @@ struct Web : QWidget, Bound {
         tried = true;
         QLibrary library("carla-ui-web");
         if (!library.load()) {
+#ifndef _WIN32                          // the Qt of MinGW has no WebEngine
             // next to this one
             Dl_info here;
             if (dladdr(reinterpret_cast<void*>(&load), &here)) { library.setFileName(QFileInfo(here.dli_fname).absolutePath() + "/libcarla-ui-web.so"); library.load(); }
+#endif
         }
         start = reinterpret_cast<void (*)(const char*)>(library.resolve("carla_web_start"));
-        act = reinterpret_cast<void (*)(QWidget*, long, long, const char*)>(library.resolve("carla_web_do"));
+        act = reinterpret_cast<void (*)(QWidget*, Int, Int, const char*)>(library.resolve("carla_web_do"));
         end = reinterpret_cast<void (*)()>(library.resolve("carla_web_end"));
         make = reinterpret_cast<QWidget* (*)(QWidget*, void*, Say)>(library.resolve("carla_web_make"));
         if (make) start(name.constData()); else qWarning("no web: %s", qPrintable(library.errorString()));
         return make;
     }
     explicit Web(QWidget* parent) : QWidget(parent) {
-        if (load()) view = make(this, this, [](void* host, long what, long number, const char* text) { static_cast<Web*>(host)->tell(what, number, text); });
-        else view = new QLabel("This app has no libcarla-ui-web.so, or this machine has no Qt WebEngine.", this);
+        if (load()) view = make(this, this, [](void* host, Int what, Int number, const char* text) { static_cast<Web*>(host)->tell(what, number, text); });
+        else view = new QLabel("This app has no web: it needs Qt WebEngine, that is only in Linux, and libcarla-ui-web.so.", this);
         setFocusProxy(view);
     }
-    void tell(long what, long number, const char* text) { if (node) dispatch(CHANGE, node, number * 16 + what, text, nullptr); }
+    void tell(Int what, Int number, const char* text) { if (node) dispatch(CHANGE, node, number * 16 + what, text, nullptr); }
     QSize sizeHint() const override { return { 640, 480 }; }
     void resizeEvent(QResizeEvent*) override { view->setGeometry(rect()); }
 };
 
 struct Button : QAbstractButton, Bound {
-    long look = FILLED;
+    Int look = FILLED;
     QString icon;
     explicit Button(QWidget* parent) : QAbstractButton(parent) {
         setCursor(Qt::PointingHandCursor);
@@ -443,7 +453,7 @@ struct Toggle : QAbstractButton, Bound {
         });
     }
     int mark() const { return kind == SWITCH ? 46 : 20; }
-    QSize size_in(long room) const {
+    QSize size_in(Int room) const {
         if (text().isEmpty()) return { mark() + 2, 28 };
         const QRect area = QFontMetrics(font()).boundingRect(QRect(0, 0, int(qBound(1L, room - mark() - 13, 1000000L)), 1000000), Qt::TextWordWrap | Qt::AlignLeft, text());
         return { mark() + 13 + area.width(), qMax(28, area.height() + 8) };
@@ -533,12 +543,12 @@ struct Dropdown : QComboBox, Bound {
 };
 
 struct Progress : QWidget, Bound {
-    long value = 0;
+    Int value = 0;
     int turn = 0;
     QTimer timer;
     explicit Progress(QWidget* parent) : QWidget(parent) { connect(&timer, &QTimer::timeout, this, [this] { turn = (turn + 2) % 140; update(); }); }
     QSize sizeHint() const override { return { 240, 6 }; }
-    void set(long now) {
+    void set(Int now) {
         if (now == value) return;
         value = now;
         if (value < 0) timer.start(16); else timer.stop();      // less than 0: nobody knows how much is left
@@ -579,13 +589,13 @@ struct Canvas : QWidget, Bound {
     void mousePressEvent(QMouseEvent* event) override { touch(event); }
     void mouseMoveEvent(QMouseEvent* event) override { touch(event); }
     // both numbers in one: the high half is y
-    void touch(QMouseEvent* event) { const QPoint at = event->position().toPoint(); send(TAP, (long(at.y()) << 32) | quint32(at.x())); }
+    void touch(QMouseEvent* event) { const QPoint at = event->position().toPoint(); send(TAP, (Int(at.y()) << 32) | quint32(at.x())); }
     void paintEvent(QPaintEvent*) override {
         if (!node) return;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         painter = &p;
-        dispatch(PAINT, node, (long(height()) << 32) | quint32(width()), nullptr, nullptr);
+        dispatch(PAINT, node, (Int(height()) << 32) | quint32(width()), nullptr, nullptr);
         painter = nullptr;
     }
 };
@@ -607,7 +617,7 @@ struct List : QWidget, Bound {
     QScrollBar bar{ Qt::Vertical, this };
     explicit List(QWidget* parent) : QWidget(parent) { connect(&bar, &QScrollBar::valueChanged, this, [this] { send(SCROLLED); }); }
     void resizeEvent(QResizeEvent*) override { bar.setGeometry(width() - 8, 0, 8, height()); }
-    void tall(long high) {
+    void tall(Int high) {
         bar.setPageStep(height()); bar.setSingleStep(24);
         bar.setRange(0, int(qBound(0L, high - height(), 2000000000L)));
         bar.setVisible(bar.maximum() > 0);
@@ -702,20 +712,30 @@ void ui_start(Dispatch to) {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);     // for the web, that comes later
     new QApplication(count, list);
     qApp->installEventFilter(new Focus(qApp));
+#ifdef _WIN32
+    // Opened with two clicks, the console is only of this app: nobody wants it. In a terminal it stays
+    unsigned long others[2];
+    if (GetConsoleProcessList(others, 2) == 1) FreeConsole();
+#else
     // A thread of Carla doesn't have what the libc needs, so it can't call Qt: it writes here
     wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     auto* notifier = new QSocketNotifier(wake, QSocketNotifier::Read, qApp);
     QObject::connect(notifier, &QSocketNotifier::activated, qApp, [] { quint64 n; if (::read(wake, &n, 8) > 0) schedule(); });
+#endif
 }
 void ui_end() { settle(); if (Web::end) { Web::end(); settle(); } }
-long ui_wake_file() { return wake; }
+#ifdef _WIN32
+// From any thread: there they are the ones of the system
+void ui_wake() { QMetaObject::invokeMethod(qApp, [] { schedule(); }, Qt::QueuedConnection); }
+#endif
+Int ui_wake_file() { return wake; }
 void ui_run() { QApplication::exec(); ui_end(); }
 void ui_quit() { QApplication::quit(); }
 void ui_schedule() { schedule(); }
 void* ui_call(void* (*build)(void*), void* self) { return build(self); }
 
-long ui_is_dark() { return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark; }
-void ui_theme(const long* c) {
+Int ui_is_dark() { return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark; }
+void ui_theme(const Int* c) {
     theme = { argb(c[0]), argb(c[1]), argb(c[2]), argb(c[3]), argb(c[4]), argb(c[5]), argb(c[6]), argb(c[7]) };
     QPalette palette;
     palette.setColor(QPalette::Link, theme.primary); palette.setColor(QPalette::LinkVisited, theme.primary);
@@ -744,7 +764,7 @@ void ui_theme(const long* c) {
 
 // ------------------------------------------------------------------------------- windows
 
-void* ui_window(void* node, const char* title, long w, long h) {
+void* ui_window(void* node, const char* title, Int w, Int h) {
     auto* window = keep(new Window);
     window->setWindowTitle(words(title));
     window->resize(int(w), int(h));
@@ -754,14 +774,14 @@ void* ui_window(void* node, const char* title, long w, long h) {
 void ui_show(void* window) { widget(window)->show(); }
 void ui_close(void* window) { widget(window)->close(); }
 void ui_title(void* window, const char* title) { widget(window)->setWindowTitle(words(title)); }
-long ui_width(void* one) { return widget(one)->width(); }
-long ui_height(void* one) { return widget(one)->height(); }
-void ui_freeze(void* window, long on) { widget(window)->setUpdatesEnabled(!on); }
+Int ui_width(void* one) { return widget(one)->width(); }
+Int ui_height(void* one) { return widget(one)->height(); }
+void ui_freeze(void* window, Int on) { widget(window)->setUpdatesEnabled(!on); }
 void ui_shortcut(void* window, const char* keys, void* call, void* self) {
     auto* shortcut = new QShortcut(QKeySequence(words(keys)), widget(window));
     QObject::connect(shortcut, &QShortcut::activated, qApp, [=] { dispatch(CALL, self, 0, nullptr, call); });
 }
-void ui_timer(long ms, long again, void* call, void* self) {
+void ui_timer(Int ms, Int again, void* call, void* self) {
     auto* timer = new QTimer(qApp);
     timer->setSingleShot(!again);
     QObject::connect(timer, &QTimer::timeout, timer, [=] { if (!again) timer->deleteLater(); dispatch(CALL, self, 0, nullptr, call); });
@@ -770,7 +790,7 @@ void ui_timer(long ms, long again, void* call, void* self) {
 
 // ------------------------------------------------------------------------------- controls
 
-void* ui_make(long kind, void* parent) {
+void* ui_make(Int kind, void* parent) {
     QWidget* in = widget(parent);
     QWidget* made = nullptr;
     switch (kind) {
@@ -813,17 +833,17 @@ void ui_drop(void* one) {
 void* ui_inside(void* one) { auto* scroll = as<Scroll>(one); return scroll ? scroll->widget() : one; }
 void ui_bind(void* one, void* node) { if (auto* bound = as<Bound>(one)) bound->node = node; }
 void ui_raise(void* one) { if (auto* box = as<Box>(one); box && box->shadow) box->shadow->raise(); widget(one)->raise(); }
-void ui_place(void* one, long x, long y, long w, long h) {
+void ui_place(void* one, Int x, Int y, Int w, Int h) {
     const QRect to = { int(x), int(y), int(w), int(h) };
     if (auto* box = as<Box>(one)) { box->place(to); box->follow(); } else widget(one)->setGeometry(to);
     if (widget(one)->isHidden()) widget(one)->show();
 }
-void ui_inside_size(void* one, long w, long h) {
+void ui_inside_size(void* one, Int w, Int h) {
     if (auto* list = as<List>(one)) { list->tall(h); return; }
     if (auto* scroll = as<Scroll>(one)) scroll->widget()->resize(int(w), int(h)); }
 
 // 1 when something that changes its size is new
-long ui_text(void* one, const char* raw, long size, long weight, long color, long align, long look, long picks) {
+Int ui_text(void* one, const char* raw, Int size, Int weight, Int color, Int align, Int look, Int picks) {
     const QString text = words(raw);
     const QFont font = font_of(size, weight);
     bool changed = false;
@@ -842,7 +862,7 @@ long ui_text(void* one, const char* raw, long size, long weight, long color, lon
     }
     return changed;
 }
-long ui_icon(void* one, const char* name, long color) {
+Int ui_icon(void* one, const char* name, Int color) {
     const QString wanted = words(name);
     if (auto* icon = as<Icon>(one)) {
         const QColor ink = color < 0 ? QColor() : argb(color);
@@ -851,26 +871,26 @@ long ui_icon(void* one, const char* name, long color) {
     if (auto* button = as<Button>(one); button && button->icon != wanted) { button->icon = wanted; button->update(); return 1; }
     return 0;
 }
-void ui_chart(void* one, const long* values, long count, long bars) {
+void ui_chart(void* one, const Int* values, Int count, Int bars) {
     auto* chart = as<Chart>(one);
     QList<double> list;
-    for (long i = 0; i < count; i++) list << double(values[i]);
+    for (Int i = 0; i < count; i++) list << double(values[i]);
     if (chart && (chart->values != list || chart->bars != bool(bars))) { chart->values = list; chart->bars = bars; chart->update(); }
 }
-void ui_web(void* one, long what, long number, const char* text) { if (auto* web = as<Web>(one); web && Web::act) Web::act(web->view, what, number, text); }
+void ui_web(void* one, Int what, Int number, const char* text) { if (auto* web = as<Web>(one); web && Web::act) Web::act(web->view, what, number, text); }
 void ui_web_name(const char* name) { Web::name = name; }
-long ui_has_web() { return Web::load(); }
+Int ui_has_web() { return Web::load(); }
 const char* ui_data_folder(const char* name) {
     const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/" + words(name);
     QDir().mkpath(path);
     return lend(path);
 }
 void ui_open_out(const char* url) { QDesktopServices::openUrl(QUrl::fromUserInput(words(url))); }
-void ui_hide(void* one, long on) { if (widget(one)->isVisibleTo(widget(one)->parentWidget()) == bool(on)) { if (on) leave_focus(widget(one)); widget(one)->setVisible(!on); } }
+void ui_hide(void* one, Int on) { if (widget(one)->isVisibleTo(widget(one)->parentWidget()) == bool(on)) { if (on) leave_focus(widget(one)); widget(one)->setVisible(!on); } }
 void ui_focus(void* one) { take_focus(widget(one)); }
-long ui_has_focus(const char* text) { QWidget* one = find(text); return one && one->window()->focusWidget() == one; }
-long ui_focus_on(const char* text) { QWidget* one = find(text); if (one) take_focus(one); return one != nullptr; }
-void ui_box(void* one, long fill, long radius, long border, long line, long shadow, long taps, long ms) {
+Int ui_has_focus(const char* text) { QWidget* one = find(text); return one && one->window()->focusWidget() == one; }
+Int ui_focus_on(const char* text) { QWidget* one = find(text); if (one) take_focus(one); return one != nullptr; }
+void ui_box(void* one, Int fill, Int radius, Int border, Int line, Int shadow, Int taps, Int ms) {
     if (auto* picture = as<Picture>(one)) { picture->radius = int(radius); return; }
     auto* box = as<Box>(one);
     if (!box) return;
@@ -889,12 +909,12 @@ void ui_box(void* one, long fill, long radius, long border, long line, long shad
         if (box->shadow->depth != shadow || box->shadow->radius != radius) { box->shadow->depth = int(shadow); box->shadow->radius = int(radius); box->shadow->update(); }
     } else delete box->shadow;
 }
-void ui_state(void* one, long enabled, const char* tip) {
+void ui_state(void* one, Int enabled, const char* tip) {
     if (widget(one)->isEnabledTo(widget(one)->parentWidget()) != bool(enabled)) widget(one)->setEnabled(enabled);
     const QString text = words(tip).toHtmlEscaped();
     if (widget(one)->toolTip() != text) widget(one)->setToolTip(text);
 }
-void ui_field(void* one, const char* text, const char* hint, long secret) {
+void ui_field(void* one, const char* text, const char* hint, Int secret) {
     quiet = true;
     const QString now = words(text), help = words(hint);
     if (auto* field = as<Field>(one)) {
@@ -911,7 +931,7 @@ void ui_field(void* one, const char* text, const char* hint, long secret) {
     }
     quiet = false;
 }
-void ui_value(void* one, long value, long low, long high) {
+void ui_value(void* one, Int value, Int low, Int high) {
     quiet = true;
     if (auto* toggle = as<Toggle>(one)) toggle->setChecked(value);
     else if (auto* slider = as<Slider>(one)) { slider->setRange(int(low), int(high)); slider->setValue(int(value)); }
@@ -921,7 +941,7 @@ void ui_value(void* one, long value, long low, long high) {
     quiet = false;
 }
 // Separated by a line break
-long ui_options(void* one, const char* text) {
+Int ui_options(void* one, const char* text) {
     if (auto* menu = as<Menu>(one)) { menu->lines = words(text).split('\n'); return 0; }
     auto* list = as<Dropdown>(one);
     const QString all = words(text);
@@ -933,7 +953,7 @@ long ui_options(void* one, const char* text) {
     quiet = false;
     return 1;
 }
-long ui_image(void* one, const char* path) {
+Int ui_image(void* one, const char* path) {
     auto* picture = as<Picture>(one);
     if (!picture || picture->path == words(path)) return 0;
     picture->path = words(path);
@@ -941,9 +961,9 @@ long ui_image(void* one, const char* path) {
     picture->update();
     return 1;
 }
-long ui_scrolled(void* one) { auto* list = as<List>(one); return list ? list->bar.value() : 0; }
-void ui_scroll_to(void* one, long to) { if (auto* list = as<List>(one)) list->bar.setValue(int(to)); else if (auto* scroll = as<Scroll>(one)) scroll->verticalScrollBar()->setValue(int(to)); }
-void* ui_call_item(void* (*build)(void*, long), void* self, long i) { return build(self, i); }
+Int ui_scrolled(void* one) { auto* list = as<List>(one); return list ? list->bar.value() : 0; }
+void ui_scroll_to(void* one, Int to) { if (auto* list = as<List>(one)) list->bar.setValue(int(to)); else if (auto* scroll = as<Scroll>(one)) scroll->verticalScrollBar()->setValue(int(to)); }
+void* ui_call_item(void* (*build)(void*, Int), void* self, Int i) { return build(self, i); }
 
 // A line over the bottom of the window that is in use, for some seconds
 void ui_notice(const char* text) {
@@ -966,49 +986,49 @@ void ui_notice(const char* text) {
 void ui_repaint(void* one) { widget(one)->update(); }
 
 // The size that it wants, with at most `room` of width
-void ui_measure(void* one, long room, long* w, long* h) {
+void ui_measure(void* one, Int room, Int* w, Int* h) {
     if (auto* label = as<Label>(one)) {
         if (label->marks) {
             QTextDocument text;
             text.setDefaultFont(label->font()); text.setDocumentMargin(0); text.setMarkdown(label->text());
             text.setTextWidth(qMin(room, 1000000L));
-            *w = qMin<long>(qCeil(text.idealWidth()) + 1, room); *h = qCeil(text.size().height()) + 2;
+            *w = qMin<Int>(qCeil(text.idealWidth()) + 1, room); *h = qCeil(text.size().height()) + 2;
             return;
         }
         const QFontMetrics fm(label->font());
         const QRect area = fm.boundingRect(QRect(0, 0, int(qMin(room, 1000000L)), 1000000), Qt::TextWordWrap | Qt::AlignLeft | Qt::TextExpandTabs, label->text().isEmpty() ? QString(" ") : label->text());
-        *w = qMin<long>(area.width() + 1, qMax(room, 1L)); *h = area.height();
+        *w = qMin<Int>(area.width() + 1, qMax(room, 1L)); *h = area.height();
         return;
     }
     if (auto* picture = as<Picture>(one)) {
         const QSize size = picture->sizeHint();
-        *w = qMin<long>(size.width(), room); *h = size.width() ? size.height() * *w / size.width() : 0;
+        *w = qMin<Int>(size.width(), room); *h = size.width() ? size.height() * *w / size.width() : 0;
         return;
     }
     widget(one)->ensurePolished();
     if (as<Scroll>(one) || as<List>(one)) { *w = qMin(room, 240L); *h = 160; return; }
     auto* toggle = as<Toggle>(one);
     const QSize size = toggle ? toggle->size_in(room) : widget(one)->sizeHint();
-    *w = qMin<long>(size.width(), room);
+    *w = qMin<Int>(size.width(), room);
     *h = as<Area>(one) ? 120 : as<Dropdown>(one) ? qMax(40, size.height()) : as<Number>(one) || as<Date>(one) ? 38 : size.height();
 }
 
 // ------------------------------------------------------------------------------- a canvas
 
-void ui_draw_box(long x, long y, long w, long h, long radius, long color) {
+void ui_draw_box(Int x, Int y, Int w, Int h, Int radius, Int color) {
     if (!painter) return;
     painter->setPen(Qt::NoPen); painter->setBrush(argb(color)); painter->drawRoundedRect(QRectF(x, y, w, h), radius, radius);
 }
-void ui_draw_line(long x, long y, long to_x, long to_y, long line, long color) {
+void ui_draw_line(Int x, Int y, Int to_x, Int to_y, Int line, Int color) {
     if (!painter) return;
     painter->setPen(QPen(argb(color), line, Qt::SolidLine, Qt::RoundCap)); painter->drawLine(QPointF(x, y), QPointF(to_x, to_y));
 }
-void ui_draw_circle(long x, long y, long radius, long line, long color) {
+void ui_draw_circle(Int x, Int y, Int radius, Int line, Int color) {
     if (!painter) return;
     painter->setPen(line ? QPen(argb(color), line) : QPen(Qt::NoPen)); painter->setBrush(line ? QBrush(Qt::NoBrush) : QBrush(argb(color)));
     painter->drawEllipse(QPointF(x, y), radius, radius);
 }
-void ui_draw_text(long x, long y, const char* text, long size, long color) {
+void ui_draw_text(Int x, Int y, const char* text, Int size, Int color) {
     if (!painter) return;
     painter->setFont(font_of(size, 400)); painter->setPen(argb(color));
     painter->drawText(QPointF(x, y + QFontMetricsF(painter->font()).ascent()), words(text));
@@ -1020,7 +1040,7 @@ void ui_message(const char* title, const char* text) {
     QMessageBox box(QMessageBox::NoIcon, words(title), words(text), QMessageBox::Ok, QApplication::activeWindow());
     box.setTextFormat(Qt::PlainText); box.exec();
 }
-long ui_ask(const char* title, const char* text) {
+Int ui_ask(const char* title, const char* text) {
     QMessageBox box(QMessageBox::NoIcon, words(title), words(text), QMessageBox::Yes | QMessageBox::No, QApplication::activeWindow());
     box.setTextFormat(Qt::PlainText); return box.exec() == QMessageBox::Yes;
 }
@@ -1032,12 +1052,12 @@ void ui_set_clipboard(const char* text) { QGuiApplication::clipboard()->setText(
 // ------------------------------------------------------------------------------- for tests
 
 void ui_settle() { settle(); }
-long ui_has(const char* text) {
+Int ui_has(const char* text) {
     for (QWidget* window : QApplication::topLevelWidgets())
         for (QLabel* line : window->findChildren<QLabel*>("notice")) if (line->isVisible() && line->text() == words(text)) return 1;
     return find(text) != nullptr;
 }
-long ui_tap(const char* text) {
+Int ui_tap(const char* text) {
     // an open menu is over everything
     if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
         for (QAction* one : menu->actions()) if (one->text().replace("&&", "&") == words(text)) { one->trigger(); menu->close(); settle(); return 1; }
@@ -1059,7 +1079,7 @@ long ui_tap(const char* text) {
     return 1;
 }
 // With the keys, over what is there. A \n is the Enter.
-long ui_type(const char* text, const char* keys) {
+Int ui_type(const char* text, const char* keys) {
     QWidget* one = find(text);
     if (!one) return 0;
     one->setFocus();
@@ -1075,15 +1095,15 @@ long ui_type(const char* text, const char* keys) {
     }
     return 1;
 }
-long ui_where(const char* text, long* out) {
+Int ui_where(const char* text, Int* out) {
     QWidget* one = find(text);
     if (!one) return 0;
     const QPoint at = one->mapTo(one->window(), QPoint(0, 0));
     out[0] = at.x(); out[1] = at.y(); out[2] = one->width(); out[3] = one->height();
     return 1;
 }
-long ui_count() { long n = 0; for (QWidget* one : QApplication::allWidgets()) if (bound_of(one)) n++; return n; }
-long ui_picture(void* window, const char* path) { settle(); return widget(window)->grab().save(words(path)); }
-void ui_resize(void* window, long w, long h) { widget(window)->resize(int(w), int(h)); settle(); }
+Int ui_count() { Int n = 0; for (QWidget* one : QApplication::allWidgets()) if (bound_of(one)) n++; return n; }
+Int ui_picture(void* window, const char* path) { settle(); return widget(window)->grab().save(words(path)); }
+void ui_resize(void* window, Int w, Int h) { widget(window)->resize(int(w), int(h)); settle(); }
 
 } // extern "C"

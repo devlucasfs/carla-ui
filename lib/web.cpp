@@ -7,7 +7,7 @@
 // The same numbers of ui.cpp and of include.h.crl
 enum Tell { URL, TITLE, PROGRESS, LOADING, CAN, OPEN, LINK, FOUND, FULL, SAVED };
 enum Do { GO, BACK, FORWARD, RELOAD, STOP, ZOOM, FIND, HTML, RUN, LEAVE_FULL };
-using Say = void (*)(void* host, long what, long number, const char* text);
+using Say = void (*)(void* host, qint64 what, qint64 number, const char* text);
 
 namespace {
 QWebEngineProfile* profile = nullptr;
@@ -24,7 +24,7 @@ bool ask(QWidget* over, const QString& text) {
 struct View : QWebEngineView {
     void* host;
     Say say;
-    void tell(Tell what, long number = 0, const QString& text = {}) { say(host, what, number, text.toUtf8().constData()); }
+    void tell(Tell what, qint64 number = 0, const QString& text = {}) { say(host, what, number, text.toUtf8().constData()); }
     View(QWidget* parent, void* host, Say say) : QWebEngineView(parent), host(host), say(say) {
         auto* page = new QWebEnginePage(profile, this);
         setPage(page);
@@ -103,7 +103,7 @@ QWidget* carla_web_make(QWidget* parent, void* host, Say say) {
     views.append(view);
     return view;
 }
-void carla_web_do(QWidget* one, long what, long number, const char* raw) {
+void carla_web_do(QWidget* one, qint64 what, qint64 number, const char* raw) {
     auto* view = static_cast<View*>(one);
     const QString text = QString::fromUtf8(raw);
     switch (what) {
@@ -112,7 +112,7 @@ void carla_web_do(QWidget* one, long what, long number, const char* raw) {
         case FORWARD: view->forward(); break;
         case RELOAD: view->reload(); break;
         case STOP: view->stop(); break;
-        case ZOOM: view->setZoomFactor(qBound(25L, number, 500L) / 100.0); break;
+        case ZOOM: view->setZoomFactor(qBound(qint64(25), number, qint64(500)) / 100.0); break;
         case FIND: view->findText(text, number ? QWebEnginePage::FindBackward : QWebEnginePage::FindFlags()); break;
         case HTML: view->setHtml(text); break;
         case RUN: view->page()->runJavaScript(text); break;

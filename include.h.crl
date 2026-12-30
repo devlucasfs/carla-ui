@@ -59,6 +59,7 @@ extern generic_ptr ui_context = fn();
 extern void ui_set_context = fn(generic_ptr mine);
 extern void ui_start = fn(fn_ref dispatch);
 extern int  ui_wake_file = fn();
+constexpr(runa: os == Windows) { extern void ui_wake = fn(); }
 extern void ui_run = fn();
 extern void ui_quit = fn();
 extern void ui_schedule = fn();
@@ -1162,8 +1163,9 @@ void Quit = fn() { ui_quit(); }
 void Refresh = fn() {
     constexpr(runa: arch == "wasm64") { ui_schedule(); return; }
     let one := 1 as uint64;
-    constexpr(runa: arch == x86_64) { _ = syscall! 0x1(ui_wake_file(), &one, 8); }
-    constexpr(runa: arch ~= x86_64 and arch ~= "wasm64") { _ = syscall! 0x40(ui_wake_file(), &one, 8); }
+    constexpr(runa: os == Windows) { ui_wake(); return; }
+    constexpr(runa: os ~= Windows and arch == x86_64) { _ = syscall! 0x1(ui_wake_file(), &one, 8); }
+    constexpr(runa: os ~= Windows and arch ~= x86_64 and arch ~= "wasm64") { _ = syscall! 0x40(ui_wake_file(), &one, 8); }
 }
 -- Calls `fn(self)` of `who` each `ms`, or once after them
 void Every = fn(int ms, fn_ref call, generic_ptr who) { let _m := ui_mine(); ui_timer(ms, 1, call, who); }
