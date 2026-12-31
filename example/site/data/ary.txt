@@ -332,8 +332,8 @@ HTTP/3 without a proxy in front of it
 = HTTP/3 بلا proxy قدامو
 Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
 = راوطات، ميدلوير، JSON، فيشيات و WebSocket. ‏HTTP/3 و HTTP/2 و HTTP/1.1 كيجاوبو فنفس البور، والسيرفيس ديالك هو نفسو لثلاثة.
-What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
-= اللي كتكتب هو Carla، والموطور اللي تحتو مصاوب ب Rust. هو ل Linux و Windows على x86_64.
+All of it is made in Carla, QUIC too. Only the ciphers of TLS are of OpenSSL. It is for Linux and Windows on x86_64.
+= كلو مصاوب ب Carla، حتى QUIC. غير التشفير ديال TLS هو ديال OpenSSL. هو ل Linux و Windows على x86_64.
 See its functions
 = شوف الفونكسيونات ديالو
 How it was measured
@@ -344,8 +344,8 @@ The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by
 = الكليان كيختار HTTP/3 ولا HTTP/2 ولا HTTP/1.1. `init_dev` كتصاوب سيرتيفيكا بوحدها، باش تجرب دابا.
 Next to axum
 = حدا axum
-288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
-= 288 ألف طلب فالثانية ب 14 MB ديال الميموار. الأرقام فالقسم الجاي، حتى اللي كيخسر فيهم.
+497 thousand requests in a second with 3 MB of memory, and axum does 321 thousand with 11 MB. The numbers are in the next section.
+= 497 ألف طلب فالثانية ب 3 MB ديال الميموار، و axum كيدير 321 ألف ب 11 MB. الأرقام فالقسم الجاي.
 Middlewares are functions
 = الميدلوير هما فونكسيونات
 They go before the service in its route. One of them can answer, change what comes after it, or refuse.

@@ -96,23 +96,23 @@ Protocol protocol_of = fn(int i) {
 Server server_of = fn(int i) {
     switch i {
         -- HTTP/1.1
-        case 0: Server { "Rust", "axum", 309695, 111 }
-        case 1: Server { "Carla", "carla-http", 287693, 136 }
-        case 2: Server { "Go", "net/http", 168372, 307 }
-        case 3: Server { "Bun", "Bun.serve, 6 processes", 232081, 1069 }
-        case 4: Server { "Node", "node:http, 6 processes", 145411, 2520 }
+        case 0: Server { "Carla", "carla-http", 497116, 26 }
+        case 1: Server { "Rust", "axum", 321395, 109 }
+        case 2: Server { "Go", "net/http", 172877, 309 }
+        case 3: Server { "Bun", "Bun.serve, 6 processes", 247633, 1072 }
+        case 4: Server { "Node", "node:http, 6 processes", 153408, 2445 }
 
         -- HTTP/2 + TLS
-        case 5: Server { "Rust", "axum", 700198, 103 }
-        case 6: Server { "Carla", "carla-http", 615445, 144 }
-        case 7: Server { "Go", "net/http", 119773, 444 }
-        case 8: Server { "Bun", "node:http2, 6 processes", 84930, 2527 }
-        case 9: Server { "Node", "node:http2, 6 processes", 147227, 7861 }
+        case 5: Server { "Carla", "carla-http", 3093166, 158 }
+        case 6: Server { "Rust", "axum", 733919, 103 }
+        case 7: Server { "Go", "net/http", 123753, 433 }
+        case 8: Server { "Bun", "node:http2, 6 processes", 85232, 2469 }
+        case 9: Server { "Node", "node:http2, 6 processes", 151338, 7884 }
 
         -- HTTP/3
-        case 10: Server { "Rust", "axum + quinn", 194588, 106 }
-        case 11: Server { "Carla", "carla-http", 179281, 129 }
-        case 12: Server { "Go", "quic-go", 109948, 281 }
-        default: Server { "Bun", "Bun.serve, 6 processes", 247806, 1248 }
+        case 10: Server { "Carla", "carla-http", 291029, 112 }
+        case 11: Server { "Rust", "axum + quinn", 210871, 107 }
+        case 12: Server { "Go", "quic-go", 120214, 283 }
+        default: Server { "Bun", "Bun.serve, 6 processes", 267692, 1246 }
     }
 }

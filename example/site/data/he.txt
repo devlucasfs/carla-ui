@@ -332,8 +332,8 @@ HTTP/3 without a proxy in front of it
 = HTTP/3 בלי proxy לפניו
 Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
 = נתיבים, middleware, ‏JSON, קבצים ו-WebSocket. ‏HTTP/3, ‏HTTP/2 ו-HTTP/1.1 עונים באותו פורט, והשירות שלכם זהה לשלושתם.
-What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
-= מה שכותבים הוא Carla, והמנוע שמתחת כתוב ב-Rust. מיועד ל-Linux ול-Windows על x86_64.
+All of it is made in Carla, QUIC too. Only the ciphers of TLS are of OpenSSL. It is for Linux and Windows on x86_64.
+= הכול כתוב ב-Carla, גם QUIC. רק הצפנים של TLS הם של OpenSSL. מיועד ל-Linux ול-Windows על x86_64.
 See its functions
 = לפונקציות שלו
 How it was measured
@@ -344,8 +344,8 @@ The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by
 = הלקוח בוחר HTTP/3, ‏HTTP/2 או HTTP/1.1. ‏`init_dev` יוצר אישור בעצמו, כדי לנסות עכשיו.
 Next to axum
 = לצד axum
-288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
-= 288 אלף בקשות בשנייה עם 14 MB של זיכרון. המספרים נמצאים בחלק הבא, כולל אלה שבהם הוא מפסיד.
+497 thousand requests in a second with 3 MB of memory, and axum does 321 thousand with 11 MB. The numbers are in the next section.
+= 497 אלף בקשות בשנייה עם 3 MB של זיכרון, ו-axum עושה 321 אלף עם 11 MB. המספרים נמצאים בחלק הבא.
 Middlewares are functions
 = Middleware הם פונקציות
 They go before the service in its route. One of them can answer, change what comes after it, or refuse.

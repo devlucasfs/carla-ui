@@ -76,7 +76,7 @@ Project project_of = fn(int i) {
             "carla-http",
             "HTTP/3 without a proxy in front of it",
             "Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.",
-            "What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.",
+            "All of it is made in Carla, QUIC too. Only the ciphers of TLS are of OpenSSL. It is for Linux and Windows on x86_64.",
             "github.com/devlucasfs/carla-http", "carla-http",
             HTTP_EXAMPLES, 5,
         }
@@ -231,7 +231,7 @@ Advantage advantage_of = fn(int project, int i) {
         }
         case 37: Advantage {
             "Next to axum",
-            "288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.",
+            "497 thousand requests in a second with 3 MB of memory, and axum does 321 thousand with 11 MB. The numbers are in the next section.",
         }
         case 38: Advantage {
             "Middlewares are functions",

@@ -332,8 +332,8 @@ HTTP/3 without a proxy in front of it
 = HTTP/3 sem um proxy na frente
 Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
 = Rotas, middlewares, JSON, arquivos e WebSocket. HTTP/3, HTTP/2 e HTTP/1.1 respondem na mesma porta, e o seu serviço é o mesmo para os três.
-What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
-= O que você escreve é Carla, e o motor por baixo é feito em Rust. É para Linux e Windows em x86_64.
+All of it is made in Carla, QUIC too. Only the ciphers of TLS are of OpenSSL. It is for Linux and Windows on x86_64.
+= Ele é todo feito em Carla, até o QUIC. Só as cifras do TLS são do OpenSSL. É para Linux e Windows em x86_64.
 See its functions
 = Ver as funções
 How it was measured
@@ -344,8 +344,8 @@ The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by
 = O cliente escolhe HTTP/3, HTTP/2 ou HTTP/1.1. `init_dev` cria um certificado sozinho, para testar agora.
 Next to axum
 = Lado a lado com o axum
-288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
-= 288 mil requisições por segundo com 14 MB de memória. Os números estão na próxima seção, junto com os casos em que ele perde.
+497 thousand requests in a second with 3 MB of memory, and axum does 321 thousand with 11 MB. The numbers are in the next section.
+= 497 mil requisições por segundo com 3 MB de memória, e o axum faz 321 mil com 11 MB. Os números estão na próxima seção.
 Middlewares are functions
 = Middlewares são funções
 They go before the service in its route. One of them can answer, change what comes after it, or refuse.

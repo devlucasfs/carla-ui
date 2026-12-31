@@ -332,8 +332,8 @@ HTTP/3 without a proxy in front of it
 = HTTP/3，前面不需要代理
 Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
 = 路由、中间件、JSON、文件和 WebSocket。HTTP/3、HTTP/2 和 HTTP/1.1 在同一个端口响应，三者共用同一个服务。
-What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
-= 你写的是 Carla，底层引擎用 Rust 编写。支持 x86_64 上的 Linux 和 Windows。
+All of it is made in Carla, QUIC too. Only the ciphers of TLS are of OpenSSL. It is for Linux and Windows on x86_64.
+= 全部用 Carla 编写，包括 QUIC。只有 TLS 的加密算法来自 OpenSSL。支持 x86_64 上的 Linux 和 Windows。
 See its functions
 = 查看它的函数
 How it was measured
@@ -344,8 +344,8 @@ The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by
 = 由客户端选择 HTTP/3、HTTP/2 或 HTTP/1.1。`init_dev` 会自动生成证书，现在就能试。
 Next to axum
 = 与 axum 并肩
-288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
-= 每秒 28.8 万次请求，内存 14 MB。数据在下一节，包括它落后的那些。
+497 thousand requests in a second with 3 MB of memory, and axum does 321 thousand with 11 MB. The numbers are in the next section.
+= 每秒 49.7 万次请求，内存 3 MB；axum 为 32.1 万次，内存 11 MB。数据在下一节。
 Middlewares are functions
 = 中间件就是函数
 They go before the service in its route. One of them can answer, change what comes after it, or refuse.
