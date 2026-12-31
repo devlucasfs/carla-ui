@@ -18,9 +18,9 @@ c_strz language_name = fn(int language) {
 int average_speed = fn(int language) {
     switch language {
         case IN_CARLA: 100
-        case IN_GO:    80
-        case IN_RUST:  96
-        default:       94
+        case IN_GO:    67
+        case IN_RUST:  93
+        default:       97
     }
 }
 
@@ -29,44 +29,59 @@ using Times = |int `id:"carla"`, int `id:"go"`, int `id:"rust"`, int `id:"zig"`|
 
 Times times_of = fn(int program) {
     switch program {
-        case 0:  Times {  65, 260,  65, 257 }      -- sum
-        case 1:  Times { 110, 269, 110, 160 }      -- ackermann
-        case 2:  Times { 216, 496, 274, 214 }      -- collatz
-        case 3:  Times { 301, 461, 284, 285 }      -- fib
-        case 4:  Times {  64,  95,  84,  65 }      -- floyd
-        case 5:  Times {  38,  56,  48,  38 }      -- matmul
-        case 6:  Times { 396, 575, 416, 419 }      -- life
-        case 7:  Times { 153, 216, 157, 157 }      -- insertion
-        case 8:  Times { 664, 897, 819, 954 }      -- tak
-        case 9:  Times { 183, 228, 176, 179 }      -- strsearch
-        case 10: Times { 471, 585, 591, 470 }      -- bsearch
-        case 11: Times { 384, 424, 428, 399 }      -- heapsort
-        case 12: Times { 177, 188, 175, 168 }      -- nqueens
-        case 13: Times { 315, 333, 323, 305 }      -- quicksort
-        case 14: Times { 434, 456, 430, 440 }      -- hashtable
-        case 15: Times { 211, 219, 194, 224 }      -- knapsack
-        case 16: Times { 581, 590, 564, 579 }      -- chase
-        case 17: Times { 390, 395, 416, 383 }      -- lcs
-        case 18: Times {  85,  86,  78,  57 }      -- nbody
-        case 19: Times { 111, 112, 111, 110 }      -- spectral
-        case 20: Times { 414, 417, 415, 414 }      -- primes
-        case 21: Times { 300, 302, 299, 299 }      -- fnv
-        case 22: Times { 165, 166, 166, 165 }      -- gcd
-        case 23: Times { 402, 404, 401, 405 }      -- crc32
-        case 24: Times { 135, 134, 138, 138 }      -- mandelbrot
-        case 25: Times { 460, 469, 465, 461 }      -- sieve
-        default: Times {  70,  68,  69,  69 }      -- modpow
+        case 0:  Times {  35, 143,  65,  40 }      -- sum
+        case 1:  Times {  81, 158, 104, 102 }      -- ackermann
+        case 2:  Times {  62, 218,  70,  60 }      -- collatz
+        case 3:  Times { 171, 342, 198, 225 }      -- fib
+        case 4:  Times {  49,  78,  78,  51 }      -- floyd
+        case 5:  Times {  18,  36,  29,  18 }      -- matmul
+        case 6:  Times {  18, 246,  17,  16 }      -- life
+        case 7:  Times {  56, 135,  73,  55 }      -- insertion
+        case 8:  Times { 450, 469, 451, 457 }      -- tak
+        case 9:  Times {  24,  25,  23,  24 }      -- strsearch
+        case 10: Times { 273, 189, 266, 268 }      -- bsearch
+        case 11: Times { 337, 351, 345, 334 }      -- heapsort
+        case 12: Times { 169, 167, 162, 158 }      -- nqueens
+        case 13: Times { 145, 147, 130, 124 }      -- quicksort
+        case 14: Times { 432, 482, 427, 398 }      -- hashtable
+        case 15: Times {  99, 181, 141, 124 }      -- knapsack
+        case 16: Times { 553, 578, 567, 562 }      -- chase
+        case 17: Times { 145, 113, 165, 139 }      -- lcs
+        case 18: Times {  34,  43,  23,  35 }      -- nbody
+        case 19: Times {  61, 113,  76,  61 }      -- spectral
+        case 20: Times {  55, 126,  70,  60 }      -- primes
+        case 21: Times { 298, 300, 298, 297 }      -- fnv
+        case 22: Times {  43, 166,  51,  71 }      -- gcd
+        case 23: Times { 397, 399, 398, 402 }      -- crc32
+        case 24: Times {  43,  75,  44,  36 }      -- mandelbrot
+        case 25: Times {  67,  72,  82,  65 }      -- sieve
+        case 26: Times {  24,  37,  25,  25 }      -- modpow
+        case 27: Times { 201, 182, 190, 187 }      -- fannkuch
+        case 28: Times { 205, 201, 223, 200 }      -- vm
+        case 29: Times {  50,  48,  47,  46 }      -- bignum
+        case 30: Times {  97, 238,  85, 100 }      -- ntt
+        case 31: Times {  83, 133,  77,  71 }      -- base64
+        case 32: Times { 103, 101, 106,  90 }      -- lz
+        case 33: Times { 122, 150, 117, 113 }      -- mergesort
+        case 34: Times {  95, 100,  96, 100 }      -- radixsort
+        case 35: Times {  73,  79,  77,  80 }      -- bst
+        case 36: Times { 144, 148, 134, 141 }      -- jacobi
+        case 37: Times {  27,  73,  34,  51 }      -- lu
+        case 38: Times {  35,  50,  33,  33 }      -- bfs
+        default: Times { 104, 107, 105, 137 }      -- unionfind
     }
 }
 
 -- The same programs, for a Dropdown: the first line is the average of all of them
 Widget* program_menu = fn(int* chosen) {
     Dropdown(chosen,
-        Say("Average of 27 programs"),
+        Say("Average of 40 programs"),
         "sum", "ackermann", "collatz", "fib", "floyd", "matmul", "life",
         "insertion", "tak", "strsearch", "bsearch", "heapsort", "nqueens", "quicksort",
         "hashtable", "knapsack", "chase", "lcs", "nbody", "spectral", "primes",
-        "fnv", "gcd", "crc32", "mandelbrot", "sieve", "modpow",
+        "fnv", "gcd", "crc32", "mandelbrot", "sieve", "modpow", "fannkuch",
+        "vm", "bignum", "ntt", "base64", "lz", "mergesort", "radixsort",
+        "bst", "jacobi", "lu", "bfs", "unionfind",
     )::width(260)
 }
 

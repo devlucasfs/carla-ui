@@ -406,12 +406,12 @@ Pure computing
 = 纯计算
 Speed compared with Carla. A longer bar is better.
 = 与 Carla 相比的速度。条越长越好。
-Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.
-= Carla 为 1x：数字越小越慢，越大越快。Carla 在一些程序上会输，例如 fib、knapsack 和 nbody。在 Linux 的 Ryzen 5 4600G 单核上运行 10 次取中位数。
-The 27 programs
-= 这 27 个程序
-Average of 27 programs
-= 27 个程序的平均值
+Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as base64, lcs and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core. Each language compiles as it does by default: Carla and Zig for this processor, Go and Rust for any x86-64.
+= Carla 为 1x：数字越小越慢，越大越快。Carla 在一些程序上会输，例如 base64、lcs 和 nbody。在 Linux 的 Ryzen 5 4600G 单核上运行 10 次取中位数。每种语言都用默认方式编译：Carla 和 Zig 针对这款处理器，Go 和 Rust 针对任何 x86-64。
+The 40 programs
+= 这 40 个程序
+Average of 40 programs
+= 40 个程序的平均值
 Race
 = 比赛
 Racing...

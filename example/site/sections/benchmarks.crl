@@ -136,8 +136,8 @@ extend Site {
         let control := Wrap(program_menu(&program)::on_change(::Site.other_program, self), if racing : go else go.on_tap(::Site.start_race, self))::gap(10)::cross(.center);
 
         chart_card("Pure computing", "Speed compared with Carla. A longer bar is better.", control, if racing : self.*.race_lines() else self.*.sorted_lines(),
-            "Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.",
-            out_link("The 27 programs", "https://github.com/devlucasfs/carla/tree/main/benchmarks", ROSE))
+            "Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as base64, lcs and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core. Each language compiles as it does by default: Carla and Zig for this processor, Go and Rust for any x86-64.",
+            out_link("The 40 programs", "https://github.com/devlucasfs/carla/tree/main/benchmarks", ROSE))
     }
 
     Widget* http_servers = fn(self) {

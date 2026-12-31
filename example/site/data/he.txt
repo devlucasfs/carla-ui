@@ -406,12 +406,12 @@ Pure computing
 = חישוב טהור
 Speed compared with Carla. A longer bar is better.
 = המהירות ביחס ל-Carla. עמודה ארוכה יותר טובה יותר.
-Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.
-= Carla היא 1x: מספר נמוך יותר הוא איטי יותר, וגבוה יותר הוא מהיר יותר. Carla מפסידה בכמה תוכניות, כמו fib, ‏knapsack ו-nbody. חציון של 10 הרצות על Ryzen 5 4600G עם Linux, על ליבה אחת.
-The 27 programs
-= 27 התוכניות
-Average of 27 programs
-= ממוצע של 27 תוכניות
+Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as base64, lcs and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core. Each language compiles as it does by default: Carla and Zig for this processor, Go and Rust for any x86-64.
+= Carla היא 1x: מספר נמוך יותר הוא איטי יותר, וגבוה יותר הוא מהיר יותר. Carla מפסידה בכמה תוכניות, כמו base64, ‏lcs ו-nbody. חציון של 10 הרצות על Ryzen 5 4600G עם Linux, על ליבה אחת. כל שפה מקמפלת כברירת המחדל שלה: Carla ו-Zig למעבד הזה, Go ו-Rust לכל x86-64.
+The 40 programs
+= 40 התוכניות
+Average of 40 programs
+= ממוצע של 40 תוכניות
 Race
 = מרוץ
 Racing...

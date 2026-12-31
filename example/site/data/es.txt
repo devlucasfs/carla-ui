@@ -406,12 +406,12 @@ Pure computing
 = Cómputo puro
 Speed compared with Carla. A longer bar is better.
 = Velocidad comparada con Carla. Una barra más larga es mejor.
-Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.
-= Carla es 1x: un número menor es más lento, uno mayor es más rápido. Carla pierde en algunos programas, como fib, knapsack y nbody. Mediana de 10 ejecuciones en un Ryzen 5 4600G con Linux, en un núcleo.
-The 27 programs
-= Los 27 programas
-Average of 27 programs
-= Promedio de 27 programas
+Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as base64, lcs and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core. Each language compiles as it does by default: Carla and Zig for this processor, Go and Rust for any x86-64.
+= Carla es 1x: un número menor es más lento, uno mayor es más rápido. Carla pierde en algunos programas, como base64, lcs y nbody. Mediana de 10 ejecuciones en un Ryzen 5 4600G con Linux, en un núcleo. Cada lenguaje compila como lo hace por defecto: Carla y Zig para este procesador, Go y Rust para cualquier x86-64.
+The 40 programs
+= Los 40 programas
+Average of 40 programs
+= Promedio de 40 programas
 Race
 = Carrera
 Racing...
