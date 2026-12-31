@@ -53,6 +53,6 @@ extend Site {
         toy_frame("A light needs both: a pin that is an output, and that is on.", "Touch the bits", ROSE, Column(
             Row(mono(Say("pin"), 14, MUTED)::width(if is_wide() : 70 else 54), lights)::gap(6),
             self.*.register("DDRB", outputs, 0), self.*.register("PORTB", pins_on, 8), Row(all),
-        )::gap(12))
+        )::gap(12)::left_to_right())
     }
 }

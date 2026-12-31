@@ -6,7 +6,6 @@
 ..@import("./code_view.crl");
 ..@import("./data/examples.crl");
 ..@import("./reader/reader.crl");
-..@import("./language.crl");
 
 const BAR_COLOR := 0xFF050308;
 
@@ -33,7 +32,7 @@ extend Site {
 
     void add_section_links = fn(self, Widget* to, bool in_phone) {
         @for |name, key| in (
-            |Say("Language"), AT_LANGUAGE|, |"Frameworks", AT_FRAMEWORKS|, |"Benchmarks", AT_BENCHMARKS|,
+            |Say("Language"), AT_LANGUAGE|, |Say("Frameworks"), AT_FRAMEWORKS|, |Say("Benchmarks"), AT_BENCHMARKS|,
             |Say("Targets"), AT_TARGETS|, |Say("Tools"), AT_TOOLS|, |Say("Community"), AT_COMMUNITY|
         ) {
             to.add(Text($name)::size(if in_phone : 16 else 14)::color(SOFT)::pad(if in_phone : 12 else 10, 9)::radius(8)::on_tap(::Site.go_to, self)::value($key));
@@ -46,12 +45,12 @@ extend Site {
         let links := Row()::gap(2);
         self.*.add_section_links(links, false);
 
-        let docs := Row(Text("Docs")::color(SOFT), Icon(.keyboard_arrow_down)::color(SOFT)::width(18)::height(18))
+        let docs := Row(Text(Say("Docs"))::color(SOFT), Icon(.keyboard_arrow_down)::color(SOFT)::width(18)::height(18))
             ::gap(3)::pad(12, 9)::radius(8)::sets(&docs_open, true);
         let find := Row(Icon(.search)::color(MUTED)::width(16)::height(16), Kbd("Ctrl K"))
             ::gap(8)::pad(10, 6)::radius(8)::on_tap(::Site.toggle_search, self)::tip(if !reader.is_open() : Say("Go to anything") else Say("Search the docs"));
 
-        Row(links, Popover(docs, &docs_open, .bottom_right, self.*.books()), find, self.*.language_button(), self.*.download_button(true))::gap(8)
+        Row(links, Popover(docs, &docs_open, .bottom_right, self.*.books()), find, self.*.download_button(true))::gap(8)
     }
 
     Widget* header = fn(self) {
@@ -59,9 +58,9 @@ extend Site {
         let logo := Text("Carla")::font(TITLE_FONT)::size(28)::bold()::ink(GRAPE, ROSE)
             ::pad(4, 2)::radius(6)::on_tap(::Site.go_to, self)::value(AT_TOP);
         let menu_button := Icon(.menu)::color(SOFT)::width(42)::height(42)::pad(9)::radius(21)::sets(&menu_open, true);
-        let has_room := WindowWidth() >= 1160;
+        let has_room := WindowWidth() >= 1080;
 
-        Row(logo, Spacer(), if has_room : self.*.wide_links() else Row(self.*.language_button(), menu_button)::gap(6)::cross(.center))
+        Row(logo, Spacer(), if has_room : self.*.wide_links() else menu_button)
             ::gap(8)::pad(if has_room : 52 else 16, 0)::height(66)::wide()::fill(BAR_COLOR)
     }
 
@@ -86,7 +85,7 @@ extend Site {
         let list := Column()::cross(.stretch);
         self.*.add_section_links(list, true);
         list.add(Divider());
-        list.add(Text("Docs")::style(.caption)::pad(12, 8));
+        list.add(Text(Say("Docs"))::style(.caption)::pad(12, 8));
         list.add(self.*.books());
         Drawer(&menu_open, .right, list.pad(16)::width(240))
     }
@@ -96,7 +95,7 @@ extend Site {
         @destruct(self);
         Palette(&searching, &search, ::Site.run_command, self,
             Say("Go to the start"), Say("Play with it"), Say("Go to the language"), Say("Go to the frameworks"), Say("Go to the benchmarks"), Say("Go to the targets"), Say("Go to the tools"), Say("Go to the community"),
-            "Docs: Carla", Say("Docs: Standard library"), "Docs: Morgana", "Docs: Runa", "Docs: Eva", "Docs: Sake",
+            Say("Docs: Carla"), Say("Docs: Standard library"), Say("Docs: Morgana"), Say("Docs: Runa"), Say("Docs: Eva"), Say("Docs: Sake"),
             Say("Download"), Say("Open GitHub"),
         )
     }

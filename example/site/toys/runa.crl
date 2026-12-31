@@ -35,7 +35,7 @@ extend Site {
         let way := Wrap(
             toy_choice(mono("Lua", 14, WHITE)::bold(), false, VIOLET), Textf("% >", given)::font(CODE_FONT)::size(17)::bold()::color(VIOLET),
             toy_choice(mono(Say("double_it, in C"), 14, WHITE)::bold(), true, VIOLET), Textf("> %", given * 2)::font(CODE_FONT)::size(17)::bold()::color(0xFFFFCC80), toy_choice(mono("Lua", 14, WHITE)::bold(), false, VIOLET),
-        )::gap(12)::cross(.center);
+        )::gap(12)::cross(.center)::left_to_right();
         toy_frame("The number goes to C and comes back.", "Drag it", VIOLET, Column(Slider(&given, 0, 500)::on_change(::Site.host_changed, self), way)::gap(16)::cross(.stretch))
     }
 

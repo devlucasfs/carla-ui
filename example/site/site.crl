@@ -5,6 +5,7 @@
 ..@import("clock");
 ..@import("./data/examples.crl");
 ..@import("./data/projects.crl");
+..@import("./data/books.crl");
 ..@import("./reader/entries.crl");
 
 our const GRAPE   := 0xFF9C27B0;        -- the two colors of Carla
@@ -26,8 +27,6 @@ our const SITE_CODE  := "https://github.com/devlucasfs/carla-ui/tree/main/exampl
     |AT_HTTP, 201|, |AT_RUNA, 202|, |AT_EVA, 203|, |AT_SAKE, 204|, |AT_END, 205|
 ) { our const $name := $number; }
 
-our const ENGLISH    := 0;
-our const PORTUGUESE := 1;
 
 -- An example that runs: its window, or nil, and the page that it is
 using Running = |Window* `id:"window"`, Web `id:"web"`|;
@@ -52,7 +51,7 @@ using Site = |
     Field  `id:"search"`,
     Reader `id:"reader"`,               -- of the docs
     int    `id:"wanted"`,               -- the section to go to, when somebody comes from the docs
-    int    `id:"language"`              -- ENGLISH or PORTUGUESE
+    int    `id:"language"`              -- one of the LANGUAGES
 |;
 
 extend Site {

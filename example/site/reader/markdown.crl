@@ -198,7 +198,7 @@ Widget* reference = fn(c_strz text, int from, int to, int accent) {
     if middle == to : return Text(label.as_cstr())::color(MUTED);
     let address := text_buf.init(64 as ulong); defer address.deinit(); push_address(&address, text, middle + 1, to);
     let words := Spans.init(); defer words.deinit(); words.link(label.as_cstr(), address.as_cstr(), accent);
-    Row(Icon(if starts(text, middle + 1, "http") : IconName.open_in_new else IconName.arrow_forward)::color(accent)::width(15)::height(15), Rich(&words))
+    Row(Icon(if starts(text, middle + 1, "http") : IconName.open_in_new else onward())::color(accent)::width(15)::height(15), Rich(&words))
         ::gap(8)::pad(14, 9)::radius(9)::border(Alpha(accent, 90), 1)
 }
 
@@ -214,7 +214,7 @@ Widget* bullet_list = fn(c_strz text, int from, int to, int accent) {
     while i < to {
         let end := next_line(text, i);
         while end < to && !starts(text, skip_spaces(text, end), "- ") { end = next_line(text, end); }
-        list.add(Row(Box(dot(6, accent))::pad(2, 10, 0, 0), Expanded(prose(text, skip_spaces(text, i) + 2, end - 1, 16, accent)))::gap(13)::cross(.start)::wide());
+        list.add(Row(Box(dot(6, accent))::pad(0, 10, 0, 0), Expanded(prose(text, skip_spaces(text, i) + 2, end - 1, 16, accent)))::gap(13)::cross(.start)::wide());
         i = end;
     }
     list

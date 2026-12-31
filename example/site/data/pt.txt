@@ -1,5 +1,5 @@
 # The page in Portuguese. A line that starts with "= " is the line before it, in the other language.
-# The text in English has to be the same as in the code. The docs, the code and what it prints stay in English.
+# The text in English has to be the same as in the code. The code and what it prints stay in English. The docs are in ../docs. ../check.py looks for what is missing.
 
 # ---------------------------------------------------------------- the bar, and what opens over the page
 Carla, a systems language that hides nothing from you
@@ -50,8 +50,32 @@ Docs: Standard library
 = Docs: Biblioteca padrão
 Open GitHub
 = Abrir o GitHub
-Mudar para português
-= Switch to English
+Frameworks
+= Frameworks
+Benchmarks
+= Benchmarks
+Docs
+= Docs
+Front-end
+= Front-end
+Back-end
+= Back-end
+Backend
+= Backend
+Hardware
+= Hardware
+bit %
+= bit %
+Docs: Carla
+= Docs: Carla
+Docs: Morgana
+= Docs: Morgana
+Docs: Runa
+= Docs: Runa
+Docs: Eva
+= Docs: Eva
+Docs: Sake
+= Docs: Sake
 
 # these three are of carla-ui
 What do you want to do?
@@ -86,8 +110,6 @@ In this page
 = Nesta página
 No page has these words.
 = Nenhuma página tem essas palavras.
-The docs are only in English for now.
-= A documentação ainda está só em inglês.
 
 # ---------------------------------------------------------------- the start
 A systems language that hides nothing from you.

@@ -872,7 +872,8 @@ using Widget = |
     fn_ref, generic_ptr, bool, fn_ref, generic_ptr, bool,           -- 77 two taps, and the mouse over it
     c_strz, fn_ref, generic_ptr,                                    -- 83 the menu of the other button of the mouse
     generic_ptr, generic_ptr, bool,                                 -- 86 who tells a change of this one, how it goes over the rest, it moves the window
-    int, int, int, int                                              -- 89 where it was put in the last time: x, y, width, height
+    int, int, int, int,                                             -- 89 where it was put in the last time: x, y, width, height
+    bool                                                            -- 93 it goes from left to right also where the rest doesn't
 |;
 @define W_ENTER(W)  { W->66.* }
 @define W_SLOW(W)   { W->67.* }
@@ -893,6 +894,7 @@ using Widget = |
 @define W_PUT_Y(W)  { W->90.* }
 @define W_PUT_W(W)  { W->91.* }
 @define W_PUT_H(W)  { W->92.* }
+@define W_LTR(W)    { W->93.* }
 @define W_MS(W)     { W->58.* }
 @define W_ITEM(W)   { W->59.* }
 @define W_COUNT(W)  { W->60.* }
@@ -984,8 +986,8 @@ using ui_toast = |
 -- Of `Translations`: the text of all of them, how many they are, and each one with what it is in the other language
 using ui_language = |byte* `id:"memory"`, int `id:"count"`, c_strz* `id:"from"`, c_strz* `id:"to"`|;
 
--- 0 the windows, the one that is building, colors, text, dark, building, 6 the toasts, their last number, where they are, for how long, the last thing that opened, the letter of an icon, how long the last build took, how many times the colors changed, 14 the texts of another language
-using UiContext = |Window*, Window*, int*, io.out_buff, bool, bool, ui_toast*, int, Anchor, int, int, byte*, int, int, ui_language*|;
+-- 0 the windows, the one that is building, colors, text, dark, building, 6 the toasts, their last number, where they are, for how long, the last thing that opened, the letter of an icon, how long the last build took, how many times the colors changed, 14 the texts of another language, 15 if it goes from right to left
+using UiContext = |Window*, Window*, int*, io.out_buff, bool, bool, ui_toast*, int, Anchor, int, int, byte*, int, int, ui_language*, bool|;
 
 UiContext* ui_mine = fn() {
     let known := ui_context();
@@ -1035,6 +1037,11 @@ c_strz Say = fn(c_strz text) {
     }
     text
 }
+
+-- For Arabic, Hebrew and others: rows, columns of a table, drawers and texts start in the right. The places of the code are the same:
+-- `.start` is then the right. What shouldn't change, as a code, takes a `left_to_right()`
+void RightToLeft = fn(bool on) { let mine := ui_mine(); if mine->15.* != on { mine->15.* = on; mine->13.* += 1; ui_schedule(); } }
+bool IsRightToLeft = fn() { let mine := ui_mine(); mine->15.* }
 
 byte* ui_take = fn(ulong size) {
     let mine := ui_mine(); let window := mine->1.*;
@@ -2264,6 +2271,8 @@ extend Widget* {
     Widget* disabled = fn(self, bool on) { let one := self.*; W_OFF(one) = on; one }
     Widget* secret   = fn(self) { let one := self.*; W_SECRET(one) = true; one }                   -- a password
     Widget* tip      = fn(self, c_strz text) { let one := self.*; W_TIP(one) = ui_keep(text); one }
+    -- With `RightToLeft`, it and all that is inside stay as they were
+    Widget* left_to_right = fn(self) { let one := self.*; W_LTR(one) = true; one }
     -- In a Stack
     Widget* at       = fn(self, int x, int y) { let one := self.*; W_AT(one) = true; W_AT_X(one) = x; W_AT_Y(one) = y; one }
 
@@ -2315,9 +2324,14 @@ bool ui_same_box = fn(Widget* a, Widget* b) {
 
 int ui_hears_of = fn(Widget* one) { one->79.* as int + .(one->82.* as int) * 2 + .(.(W_LINES(one)[0] != 0) as int) * 4 }
 
+-- The side of a text for the bridge: 0 left, 1 in the middle, 2 right. In the web, 3 more says that it is read from right to left; Qt
+-- sees that in the letters
+constexpr(runa: arch == "wasm64") { int ui_side_of = fn(Align side, bool right) { if right : 5 - side as int else side as int } int ui_from_right = fn() { 2 } }
+constexpr(runa: arch ~= "wasm64") { int ui_side_of = fn(Align side, bool right) { if right : 2 - side as int else side as int } int ui_from_right = fn() { 1 } }
+
 -- Gives the new one what the old one has in Qt, and changes there what isn't the same
-void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent) {
-    let kind := W_KIND(new); let inside := parent;
+void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent, bool right) {
+    let kind := W_KIND(new); let inside := parent; let turned := right && !W_LTR(new);
     if kind >= K_BOX {
         if old != nil {
             W_QT(new) = W_QT(old);
@@ -2331,10 +2345,10 @@ void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent
             window->8.* = true;
         }
         let one := W_QT(new); let changed := false; let had := old != nil; let again := !had || window->15.*;
-        if W_SHAPE(new) != .(if had : W_SHAPE(old) else 0) { ui_shape(one, W_SHAPE(new)); }
+        if W_SHAPE(new) != .(if had : W_SHAPE(old) else 0) { ui_shape(one, if turned && kind == K_SCROLL && W_SHAPE(new) == 1 : ui_from_right() else W_SHAPE(new)); }
         ui_bind(one, new as generic_ptr);
         if .(kind == K_TEXT || kind == K_BUTTON || kind == K_MENU || kind == K_MARKDOWN || kind == K_CHECK || kind == K_SWITCH || kind == K_RADIO) && .(again || !ui_same_words(old, new)) {
-            changed = ui_text(one, W_TEXT(new), W_SIZE(new), W_WEIGHT(new), W_COLOR(new), W_SIDE(new) as int, W_LOOK(new), W_PICKS(new) as int + W_MARKS(new)) != 0;
+            changed = ui_text(one, W_TEXT(new), W_SIZE(new), W_WEIGHT(new), W_COLOR(new), ui_side_of(W_SIDE(new), turned), W_LOOK(new), W_PICKS(new) as int + W_MARKS(new)) != 0;
         }
         if .(kind == K_BOX || kind == K_IMAGE) && .(again || !ui_same_box(old, new)) { ui_box(one, W_FILL(new), W_RADIUS(new), W_BORDER(new), W_LINE(new), W_SHADOW(new), if W_BLOCKS(new) : 2 else .(W_TAPS(new) || W_TYPE(new) != T_NONE) as int, W_MS(new), W_AT(new) as int); }
         if kind == K_BOX {
@@ -2342,7 +2356,7 @@ void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent
             let hears := ui_hears_of(new);
             if hears != 0 || had && ui_hears_of(old) != 0 { ui_hears(one, hears, W_LINES(new)); }
             if W_DRAGS(new) && !had { ui_drag(one); }
-            if W_ENTER(new) != .none && !had { ui_enter(one, W_ENTER(new) as int, W_SLOW(new)); }
+            if W_ENTER(new) != .none && !had { ui_enter(one, .(if !turned : W_ENTER(new) else if W_ENTER(new) == .left : Enter.right else if W_ENTER(new) == .right : Enter.left else W_ENTER(new)) as int, W_SLOW(new)); }
         }
         if kind == K_TEXT && .(W_FADE(new) >= 0 || had && W_FADE(old) >= 0) { ui_gradient(one, W_FADE(new), 0); }
         if kind == K_IMAGE { changed = ui_image(one, W_TEXT(new)) != 0; }
@@ -2382,7 +2396,7 @@ void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent
             W_USED(known) = true;
             if known != start { window->8.* = true; }
         }
-        ui_update(window, known, child, inside);
+        ui_update(window, known, child, inside, turned);
         child = W_NEXT(child) as Widget*;
     }
     while start != nil { if !.(W_USED(start)) { ui_remove(start); } start = W_NEXT(start) as Widget*; }
@@ -2585,13 +2599,15 @@ void ui_even = fn(Widget* one, Widget* from, Widget* to, int line) {
 }
 
 -- `x` and `y` are where the parent is, in what of Qt has them inside. `W_X` and `W_Y` stay as they are in the tree.
-void ui_put = fn(Widget* one, int x, int y, bool order) {
+-- With `right`, what starts in the left of its parent starts in the right: the layout is the same, and turns here
+void ui_put = fn(Widget* one, int x, int y, bool order, bool right) {
+    let turned := right && !W_LTR(one);
     let at_x := x + W_X(one); let at_y := y + W_Y(one);
     if W_HIDE(one) { ui_hide(W_QT(one), 1); W_PUT_X(one) = -ALL; if order { ui_raise(W_QT(one)); } return; }
     if W_QT(one) != nil {
         -- the padding of a Box is inside of it, and the one of the others is around
         let w := W_W(one); let h := W_H(one);
-        if W_KIND(one) != K_BOX { at_x += W_LEFT(one); at_y += W_TOP(one); w -= W_LEFT(one) + W_RIGHT(one); h -= W_TOP(one) + W_BOTTOM(one); }
+        if W_KIND(one) != K_BOX { at_x += if turned : W_RIGHT(one) else W_LEFT(one); at_y += W_TOP(one); w -= W_LEFT(one) + W_RIGHT(one); h -= W_TOP(one) + W_BOTTOM(one); }
         if at_x != W_PUT_X(one) || at_y != W_PUT_Y(one) || w != W_PUT_W(one) || h != W_PUT_H(one) {
             ui_place(W_QT(one), at_x, at_y, w, h);
             W_PUT_X(one) = at_x; W_PUT_Y(one) = at_y; W_PUT_W(one) = w; W_PUT_H(one) = h;
@@ -2602,11 +2618,15 @@ void ui_put = fn(Widget* one, int x, int y, bool order) {
         if W_KIND(one) == K_SCROLL && W_FIRST(one) != nil { let inside := W_FIRST(one) as Widget*; ui_inside_size(W_QT(one), W_W(inside), W_H(inside)); }
     }
     let child := W_FIRST(one) as Widget*;
-    while child != nil { ui_put(child, at_x, at_y, order); child = W_NEXT(child) as Widget*; }
+    let turns := turned && W_KIND(one) != K_SCROLL && W_KIND(one) != K_LIST;
+    while child != nil {
+        ui_put(child, if turns : at_x + W_W(one) - W_W(child) - W_X(child) * 2 else at_x, at_y, order, turned);
+        child = W_NEXT(child) as Widget*;
+    }
 }
 
 -- What is over the rest: all of the window, next to its anchor, or in a corner
-void ui_arrange_over = fn(Window* window, int w, int h) {
+void ui_arrange_over = fn(Window* window, int w, int h, bool right) {
     let one := W_FIRST(window->9.*) as Widget*;
     while one != nil {
         let over := W_OVER(one) as ui_overlay*; @destruct(over);
@@ -2622,7 +2642,7 @@ void ui_arrange_over = fn(Window* window, int w, int h) {
                 let at := .[int; 2] { 0, 0 }; ui_origin(W_QT(anchor), &at as int*);
                 if W_MAX_W(panel) == 0 || W_MAX_W(panel) > w - 16 { W_MAX_W(panel) = w - 16; } if W_MAX_H(panel) == 0 || W_MAX_H(panel) > h - 16 { W_MAX_H(panel) = h - 16; }
                 ui_layout(panel, 0, w, 0, h);
-                let x := at[0]; let y := at[1]; let aw := W_W(anchor); let ah := W_H(anchor); let pw := W_W(panel); let ph := W_H(panel);
+                let aw := W_W(anchor); let x := if right : w - at[0] - aw else at[0]; let y := at[1]; let ah := W_H(anchor); let pw := W_W(panel); let ph := W_H(panel);
                 if place == .left { x -= pw + 6; y += .(ah - ph) / 2; }
                 else if place == .right { x += aw + 6; y += .(ah - ph) / 2; }
                 else {
@@ -2648,8 +2668,9 @@ void ui_arrange = fn(Window* window) {
     let w := ui_width(window->0.*); let h := ui_height(window->0.*);
     ui_layout(root, w, w, h, h);
     W_X(root) = 0; W_Y(root) = 0;
-    ui_put(root, 0, 0, window->8.*);
-    if window->9.* != nil { ui_arrange_over(window, w, h); ui_put(window->9.*, 0, 0, window->8.*); }
+    let mine := ui_mine(); let right := mine->15.*;
+    ui_put(root, 0, 0, window->8.*, right);
+    if window->9.* != nil { ui_arrange_over(window, w, h, right); W_W(window->9.*) = w; ui_put(window->9.*, 0, 0, window->8.*, right); }
     window->8.* = false;
 }
 
@@ -2715,10 +2736,10 @@ void ui_build = fn(Window* window) {
     if old != nil { same = W_KIND(old) == W_KIND(new) && W_KEY(old) == W_KEY(new); }
     ui_freeze(window->0.*, 1);
     if !same { ui_remove(old); }
-    ui_update(window, if same : old else nil as Widget*, new, window->0.*);
+    ui_update(window, if same : old else nil as Widget*, new, window->0.*, mine->15.*);
     -- after the tree: an item of a List may have something open too
     ui_leave_alone(window->10.*);
-    ui_update(window, window->9.*, window->10.*, window->0.*);
+    ui_update(window, window->9.*, window->10.*, window->0.*, mine->15.*);
     window->1.* = new; window->9.* = window->10.*; window->10.* = nil as Widget*;
     -- the old tree isn't used anymore: its memory is for the next one
     let was := window->2.*; window->2.* = window->3.*; window->3.* = was;

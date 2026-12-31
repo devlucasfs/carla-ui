@@ -86,11 +86,11 @@ It is one file of 246 lines. Each key is a `Button` with a `value`, so all of th
 - **Code to play with**: a slider or a switch changes the code that is shown, and what it prints.
 - **Apps inside of the page**: the chess, the calculator and the studio of this folder, in windows that move and change their size.
 - **The docs of Carla**, with a search. Each page has its address, as `/docs/carla/types`, with `GoTo` and `OnGo`, and is made of widgets from its Markdown.
-- **English and Portuguese**, with [`Translations`](#in-other-languages). The choice is remembered.
+- **Six languages**, the docs too, and two of them from right to left (Darija and Hebrew), with [`Translations`](#in-other-languages). The choice is remembered, and `check.py` says what a change in the English left behind.
 - **For a phone too**, and with its fonts inside.
 
 ```sh
-./example/site/build.sh && ./example/site/serve.py      # http://localhost:8090
+./example/site/build.sh && ./example/site/serve.py      # http://localhost:8090, that reloads after each build
 ```
 
 ## In Windows
@@ -149,7 +149,7 @@ It is the app of the web in the WebView of the system, with a page of Java aroun
 | For all of them | `width` `height` `wide` `tall` `min_width` `max_width` `min_height` `max_height` `aspect` `pad` `flex` `place` `key` `tip` `disabled` `fill` `gradient` `glow` `radius` `border` `shadow` `animate` `enter` `snug` `picks` `sets` `hide` `focus` |
 | Of a text | `font` `style` `size` `bold` `italic` `underline` `strike` `mono` `one_line` `side` `selectable` `color` `ink` `leading` |
 | Windows | `RunApp` `OpenWindow` `ThisWindow` `TitleBar` `shortcut` `Message` `Ask` `PickFile` `PickSave` `Clipboard` `FocusOn` `OpenOut` `DataFolder` |
-| Languages | `Translations` `Say` |
+| Languages | `Translations` `Say` `RightToLeft` `IsRightToLeft`, and `left_to_right` in a widget |
 | Places | `Here` `GoTo` `GoInstead` `GoBack` `OnGo` |
 | Time and threads | `Every` `After` `Refresh` `BuildTime` |
 | Colors | `Theme(.teal, .dark)`, and `.primary` `.surface` `.raised` `.ink` `.faint`, or `Primary()` as a number |
@@ -244,6 +244,8 @@ Textf(Say("% files"), count)
 ```
 
 It can change at any time, and the windows are made again. A text that isn't in the file stays as it is. `Close`, `Cancel`, and the two texts of the `Palette` are of the library, and can be in the file too.
+
+For Arabic, Hebrew and the others that are read from right to left, `RightToLeft(true)` turns the whole app: rows, tables, drawers and texts start in the right, and `.start` is that side. What has to stay as it is, as a code or the keys of a calculator, takes a `left_to_right()`. An arrow is of the app: `if IsRightToLeft() : IconName.arrow_back else IconName.arrow_forward`.
 
 ## Over the rest of the window
 

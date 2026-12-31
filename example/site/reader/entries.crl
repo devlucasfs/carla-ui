@@ -4,7 +4,7 @@
 ..@import("./../data/books.crl");
 
 our const MOST_ENTRIES := 256;
-const POOL := 32768;                    -- the room for all the titles and addresses
+const POOL := 65536;                    -- the room for all the titles and addresses
 
 using Entry = |
     int    `id:"entry_book"`,
@@ -20,7 +20,8 @@ using Reader = |
     int    `id:"open_entry"`,           -- -1 is the home page
     Field  `id:"doc_search"`,
     bool   `id:"from_list"`,            -- the list of the pages was touched, so it doesn't have to move
-    Window* `id:"main_window"`
+    Window* `id:"main_window"`,
+    byte*  `id:"name_pool"`             -- the titles and the addresses of the pages
 |;
 
 -- ------------------------------------------------------------------------------- the lines of a text
@@ -37,9 +38,15 @@ int  lower = fn(byte letter) { let c := .(letter as uint8) as int; if c >= 65 &&
 
 extend Reader {
     Reader init = fn() {
-        let list := alloc(MOST_ENTRIES * @sizeof(Entry) as ulong) as Entry*;
-        let pool := alloc(POOL as ulong) as byte*; let used := 0; let count := 0;
-        for let b : 0..BOOKS {
+        let reader := Reader { alloc(MOST_ENTRIES * @sizeof(Entry) as ulong) as Entry*, 0, -1, Field.init(), false, nil as Window*, alloc(POOL as ulong) as byte* };
+        let own := &reader; own.*.fill(ENGLISH);
+        reader
+    }
+
+    -- The pages of the books of a language, in the place of the ones that were there
+    void fill = fn(self, int language) {
+        let list := self->0.*; let pool := self->6.*; let used := 0; let count := 0;
+        for let b : language * BOOKS..language * BOOKS + BOOKS {
             let book := book_of(b); @destruct(&book);
             let inside := false; let i := 0;
             while book_text[i] != 0 {
@@ -71,7 +78,7 @@ extend Reader {
             }
             if count > 0 { let last := list + count - 1; last->4.* = i; }
         }
-        return list, count, -1, Field.init(), false, nil as Window*;
+        self->1.* = count;
     }
 
     bool is_open = fn(self) { @destruct(self); open_entry >= 0 }

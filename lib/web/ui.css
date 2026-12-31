@@ -79,6 +79,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--surfac
 .ui-box.taps:active { background-image: linear-gradient(var(--veil-more), var(--veil-more)) }
 
 .ui-text { white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; pointer-events: none }
+/* the names of a code inside of a text that goes from right to left stay in one piece */
+.ui-text.right { direction: rtl } .ui-text.right > * { unicode-bidi: isolate } .ui-text.right > .from-left { direction: ltr }
 .ui-text.one-line { white-space: nowrap; text-overflow: ellipsis } .ui-text.italic { font-style: italic } .ui-text.mono { font-family: ui-monospace, "Noto Sans Mono", monospace }
 .ui-text.underline { text-decoration: underline } .ui-text.strike { text-decoration: line-through } .ui-text.underline.strike { text-decoration: underline line-through }
 .ui-window .ui-text.picks { user-select: text; -webkit-user-select: text; pointer-events: auto; cursor: text }

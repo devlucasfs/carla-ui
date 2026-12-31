@@ -59,10 +59,13 @@ void open_docs = fn(c_strz path) {
     GoTo(to.as_cstr());
 }
 
+-- An arrow to where the reading goes
+IconName onward = fn() { if IsRightToLeft() : IconName.arrow_back else IconName.arrow_forward }
+
 Widget* docs_button = fn(c_strz text, c_strz path, int color) {
     Row(
         Text(Say(text))::weight(600)::color(color),
-        Icon(.arrow_forward)::color(color)::width(17)::height(17),
+        Icon(onward())::color(color)::width(17)::height(17),
     )::gap(8)::pad(18, 11)::radius(10)::border(Alpha(color, 170), 1)::on_tap(::open_docs, path)
 }
 Widget* out_link = fn(c_strz text, c_strz url, int color) {

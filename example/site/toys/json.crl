@@ -19,7 +19,7 @@ extend Site {
             if $on { left--; text.add("  "); text.add($name, KEY, false); text.add(": "); text.add($value, $color, false); text.add(if left > 0 : ",\n" else "\n"); }
         }
         text.add("}");
-        Rich(&text)::font(CODE_FONT)::size(15)::leading(170)::color(CODE_LIGHT)
+        Rich(&text)::font(CODE_FONT)::size(15)::leading(170)::color(CODE_LIGHT)::left_to_right()
     }
 
     Widget* json_toy = fn(self) {

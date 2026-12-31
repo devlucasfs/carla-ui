@@ -1,8 +1,9 @@
--- The language of the page. The texts are in English in the code, and `Say` looks for them in data/pt.txt
+-- The language of the page. The texts are in English in the code, and `Say` looks for them in data/pt.txt and the others
 ..@import("./../../include.h.crl");
 ..@import("./site.crl");
 ..@import("./parts.crl");
-..@import("./reader/reader.crl");
+..@import("./data/books.crl");
+..@import("./reader/entries.crl");
 ..@import("files");
 ..@import("text");
 
@@ -13,36 +14,57 @@ heap_string language_file = fn() {
     path.finish()
 }
 
+-- What each one is called in its file, on the button, and its flag
+using Language = |c_strz `id:"code"`, c_strz `id:"own_name"`, c_strz `id:"flag"`, c_strz `id:"texts"`, bool `id:"from_right"`|;
+Language language_of = fn(int i) {
+    switch i {
+        case PORTUGUESE: Language { "pt", "Português", "assets/flag_br.svg", @embed("./data/pt.txt"), false }
+        case SPANISH:    Language { "es", "Español", "assets/flag_mx.svg", @embed("./data/es.txt"), false }
+        case MANDARIN:   Language { "zh", "中文", "assets/flag_cn.svg", @embed("./data/zh.txt"), false }
+        case DARIJA:     Language { "ary", "الدارجة", "assets/flag_ma.svg", @embed("./data/ary.txt"), true }
+        case HEBREW:     Language { "he", "עברית", "assets/flag_il.svg", @embed("./data/he.txt"), true }
+        default:         Language { "en", "English", "assets/flag_au.svg", "", false }
+    }
+}
+
 extend Site {
     void speak = fn(self, int which) {
         @destruct(self);
-        language = which;
-        Translations(if which == PORTUGUESE : @embed("./data/pt.txt") else "");
+        let one := language_of(which); @destruct(&one);
+        language = which; Translations(texts); RightToLeft(from_right); reader.fill(which);
     }
 
     void last_language = fn(self) {
         let path := language_file(); defer path.deinit();
         if var text, ok := read_file(path.as_cstr()); ok {
-            self.*.speak(if text.as_cstr()::starts_with("pt") : PORTUGUESE else ENGLISH);
+            for let i : 0..LANGUAGES_OF_PAGE {
+                let one := language_of(i); @destruct(&one);
+                if i != ENGLISH && text.as_cstr()::starts_with(code) { self.*.speak(i); }
+            }
             text.deinit();
         }
     }
 
-    void change_language = fn(self) {
+    void choose_language = fn(self, int which) {
         @destruct(self);
-        self.*.speak(if language == ENGLISH : PORTUGUESE else ENGLISH);
+        if which == language : return;
+        self.*.speak(which);
+        let one := language_of(which); @destruct(&one);
         let path := language_file(); defer path.deinit();
-        _ = write_file(path.as_cstr(), if language == PORTUGUESE : "pt" else "en");
-        self.*.route();                                                 -- the title of the window
+        _ = write_file(path.as_cstr(), code);
+        self.*.route();                                                 -- the title of the window, and the page of the docs
     }
 
-    -- EN | PT, in the bar
+    -- The languages with their flags, in the top of the page. Where there is less room only the chosen one says its name, and in a phone none
     Widget* language_button = fn(self) {
         @destruct(self);
-        let names := Row()::gap(2);
-        @for |which, name| in (|ENGLISH, "EN"|, |PORTUGUESE, "PT"|) {
-            names.add(Text($name)::size(12)::weight(600)::color(if language == $which : WHITE else MUTED)::pad(8, 4)::radius(6)::fill(Alpha(ROSE, if language == $which : 110 else 0))::animate(150));
+        let names := Row()::gap(2)::cross(.center); let has_room := is_wide() && !reader.is_open();
+        for let i : 0..LANGUAGES_OF_PAGE {
+            let one := language_of(i); @destruct(&one); let chosen := language == i;
+            let flag_ := Row(Image(flag)::fit(.cover)::width(28)::height(18)::radius(3))::gap(8)::cross(.center);
+            if has_room || chosen && WindowWidth() >= 560 { flag_.add(Text(own_name)::size(14)::weight(600)::color(if chosen : WHITE else MUTED)); }
+            names.add(flag_.pad(10, 8)::radius(9)::fill(Alpha(ROSE, if chosen : 70 else 0))::tip(own_name)::on_tap(::Site.choose_language, self)::value(i));
         }
-        names.pad(3)::radius(9)::border(white(38), 1)::on_tap(::Site.change_language, self)::tip(Say("Mudar para português"))
+        names.pad(4)::radius(13)::fill(PANEL)::border(white(38), 1)
     }
 }

@@ -4,6 +4,7 @@
 ..@import("./../parts.crl");
 ..@import("./../code_view.crl");
 ..@import("./../header.crl");
+..@import("./../language.crl");
 ..@import("./../data/examples.crl");
 
 Widget* facts = fn() {
@@ -33,6 +34,8 @@ extend Site {
         let code := self.*.code_view(HERO_EXAMPLE, GRAPE);
 
         section(AT_TOP, GRAPE, .top_right, Column(
+            Row(self.*.language_button())::align(if wide : Align.end else Align.start),
+            Gap(if wide : 26 else 18),
             if wide : Row(intro.flex(1), code.flex(1))::gap(48)::wide()
                 else Column(intro, code)::gap(34)::cross(.stretch),
             Gap(if wide : 56 else 34),

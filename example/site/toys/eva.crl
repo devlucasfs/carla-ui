@@ -55,7 +55,7 @@ extend Site {
         let config := paint_code(text.as_cstr(), Lang.eva); defer config.deinit();
         toy_frame("This is the config.eva that the program opens.", "Change the file, and not the program", APPLE, Column(
             Wrap(TextField(&server_name, "localhost")::on_change(::Site.only_output, self)::width(210), Checkbox("web", &tag_web), Checkbox("beta", &tag_beta), Checkbox("fast", &tag_fast))::gap(16)::cross(.center),
-            Box(Rich(&config)::font(CODE_FONT)::size(14)::leading(165)::color(CODE_PLAIN))::pad(18, 12)::fill(PANEL)::radius(10),
+            Box(Rich(&config)::font(CODE_FONT)::size(14)::leading(165)::color(CODE_PLAIN))::pad(18, 12)::fill(PANEL)::radius(10)::left_to_right(),
         )::gap(14)::cross(.stretch))
     }
 }

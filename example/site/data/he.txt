@@ -1,0 +1,780 @@
+# The page in Hebrew. A line that starts with "= " is the line before it, in the other language.
+# The text in English has to be the same as in the code. The code and what it prints stay in English. The docs are in ../docs. ../check.py looks for what is missing.
+
+# ---------------------------------------------------------------- the bar, and what opens over the page
+Carla, a systems language that hides nothing from you
+= Carla, שפת מערכת שלא מסתירה ממך כלום
+Download
+= הורדה
+Standard library
+= הספרייה הסטנדרטית
+Library
+= הספרייה
+Language
+= השפה
+Targets
+= פלטפורמות יעד
+Tools
+= כלים
+Community
+= קהילה
+Go to anything
+= מעבר לכל מקום
+Search the docs
+= חיפוש בתיעוד
+Download the .sh?
+= להוריד את קובץ ה-.sh?
+The script compiles Carla and its tools from source, and installs them in ~/.carla. It needs git, gcc, g++, cargo, go, ocaml and perl.
+= הסקריפט מהדר את Carla ואת הכלים שלה מקוד המקור, ומתקין אותם ב-~/.carla. נדרשים git, ‏gcc, ‏g++, ‏cargo, ‏go, ‏ocaml ו-perl.
+Looking for the Windows installer?
+= מחפשים את תוכנית ההתקנה ל-Windows?
+Copy the command
+= העתקת הפקודה
+Go to the start
+= להתחלה
+Play with it
+= נסו בעצמכם
+Go to the language
+= לשפה
+Go to the frameworks
+= לפריימוורקים
+Go to the benchmarks
+= למדדי הביצועים
+Go to the targets
+= לפלטפורמות היעד
+Go to the tools
+= לכלים
+Go to the community
+= לקהילה
+Docs: Standard library
+= תיעוד: הספרייה הסטנדרטית
+Open GitHub
+= פתיחת GitHub
+Frameworks
+= פריימוורקים
+Benchmarks
+= ביצועים
+Docs
+= תיעוד
+Front-end
+= צד לקוח
+Back-end
+= צד שרת
+Backend
+= Backend
+Hardware
+= חומרה
+bit %
+= ביט %
+Docs: Carla
+= תיעוד: Carla
+Docs: Morgana
+= תיעוד: Morgana
+Docs: Runa
+= תיעוד: Runa
+Docs: Eva
+= תיעוד: Eva
+Docs: Sake
+= תיעוד: Sake
+
+# these three are of carla-ui
+What do you want to do?
+= מה תרצו לעשות?
+Nothing with that name
+= אין שום דבר בשם הזה
+Close
+= סגירה
+
+# ---------------------------------------------------------------- the codes
+Copy
+= העתקה
+Copied
+= הועתק
+It goes in a terminal.
+= פשוט הדביקו בטרמינל.
+It is a whole file, ready to use.
+= זה קובץ שלם, מוכן לשימוש.
+It is a whole program, ready to build.
+= זו תוכנית שלמה, מוכנה להידור.
+Run example
+= הרצת הדוגמה
+This same code, running in a window of the page.
+= אותו קוד בדיוק, רץ בחלון של הדף.
+
+# ---------------------------------------------------------------- the docs
+Before
+= הקודם
+Next
+= הבא
+In this page
+= בדף הזה
+No page has these words.
+= אין דף שמכיל את המילים האלה.
+
+# ---------------------------------------------------------------- the start
+A systems language that hides nothing from you.
+= שפת מערכת שלא מסתירה ממך כלום.
+Low level when you want it, comfortable when you need it. With its own backend, no libc and no LLVM in the way.
+= קרובה לחומרה כשרוצים, נוחה כשצריך. עם backend משלה, בלי libc ובלי LLVM בדרך.
+Get started
+= מתחילים כאן
+Version 26.8 patch 1 (alpha)
+= גרסה ⁦26.8 patch 1 (alpha)⁩
+a static hello world
+= hello world סטטי
+in an ordinary integer
+= במספר שלם רגיל
+libraries to link
+= ספריות לקשר
+of RAM in its smallest target
+= זיכרון RAM ביעד הקטן ביותר
+Carla 26.8 patch 1 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= ⁦Carla 26.8 patch 1 (alpha)⁩. גם הדף הזה נכתב ב-Carla: ‏carla-ui וה-WebAssembly של Morgana, בלי אף שורת HTML.
+
+# ---------------------------------------------------------------- the apps
+Don't read about it. Touch it.
+= אל תקראו עליה. געו בה.
+These are apps made with carla-ui, the framework of this page. Nothing here is a video: open one, and it runs.
+= אלה אפליקציות שנבנו עם carla-ui, הפריימוורק של הדף הזה. שום דבר כאן אינו סרטון: פתחו אחת והיא רצה.
+Beat it at chess
+= נצחו אותה בשחמט
+The rules, and the computer that thinks, are 340 lines of Carla. They run here, in your browser.
+= החוקים והמחשב שחושב הם 340 שורות של Carla. הם רצים כאן, בדפדפן שלכם.
+Play chess
+= לשחק
+Do the math
+= עשו חשבון
+A calculator with 246 lines, for the mouse and the keyboard. The same file is an app for Linux, Windows and Android.
+= מחשבון ב-246 שורות, לעכבר ולמקלדת. אותו קובץ הוא אפליקציה ל-Linux, ל-Windows ול-Android.
+Calculate
+= לחשב
+Ten thousand widgets
+= עשרת אלפים ווידג׳טים
+Each square is a widget, and all of them change in each frame. See how long that takes in your own machine.
+= כל ריבוע הוא ווידג׳ט, וכולם משתנים בכל פריים. בדקו כמה זמן זה לוקח במחשב שלכם.
+Stress it
+= מבחן עומס
+A whole app
+= אפליקציה שלמה
+Charts, a table, modals, notices, and windows inside of a window. All of it is one file, with less than 200 lines.
+= תרשימים, טבלה, חלונות מודאליים, התראות וחלונות בתוך חלון. הכול בקובץ אחד, בפחות מ-200 שורות.
+Open it
+= פתיחה
+
+# ---------------------------------------------------------------- Carla
+The language
+= השפה
+What you read is what runs
+= מה שקוראים הוא מה שרץ
+A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
+= שפת מערכת רב-פרדיגמטית. פריסת הנתונים, הקריאות לקרנל ומה שקורה בזמן ההידור, הכול כתוב בקוד המקור.
+Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
+= Carla נמצאת בשלב alpha. בתיעוד יש דף עם מה שחסר, וכדאי לקרוא אותו לפני פרויקט רציני.
+Read the docs
+= לקריאת התיעוד
+Nothing implicit
+= שום דבר אינו מרומז
+No silent conversion, no hidden allocation. A number that gets narrower says so with `as`, and an `if` only takes a bool.
+= אין המרה שקטה ואין הקצאה נסתרת. מספר שמצטמצם אומר זאת עם `as`, ו-`if` מקבל רק bool.
+Data first, methods later
+= קודם הנתונים, אחר כך המתודות
+A tuple is just its bytes. `extend` adds functions to it, and to int, and to any array, without changing the layout.
+= טאפל הוא רק הבתים שלו. `extend` מוסיף לו פונקציות, וגם ל-int ולכל מערך, בלי לשנות את הפריסה.
+It knows its own types
+= היא מכירה את הטיפוסים שלה
+Names, offsets and notes of a type are values at compile time. JSON is one call, and there is no reflection at run time to pay for.
+= השמות, ההיסטים וההערות של טיפוס הם ערכים בזמן ההידור. JSON הוא קריאה אחת, ואין רפלקציה בזמן ריצה שצריך לשלם עליה.
+Errors where you made them
+= השגיאה מופיעה איפה שטעיתם
+A concept checks your type at the call. You read about your type, and not about line 40 of somebody's template.
+= concept בודק את הטיפוס שלכם בקריאה. קוראים על הטיפוס שלכם, ולא על שורה 40 בתבנית של מישהו אחר.
+The kernel is one keyword away
+= הקרנל במרחק מילה אחת
+`syscall!`, `reg[...]`, `asm!` and `fn_ref` are part of the language. No vendor header.
+= `syscall!`, `reg[...]`, `asm!` ו-`fn_ref` הם חלק מהשפה. בלי שום קובץ header של היצרן.
+It never drags a runtime
+= היא לא גוררת runtime
+No garbage collector and no libc by default. The binary has what you wrote and the little that it needs to start.
+= בלי איסוף זבל, ובלי libc כברירת מחדל. בקובץ הבינארי יש מה שכתבתם והמעט שדרוש כדי להתחיל.
+
+Data with behavior
+= נתונים עם התנהגות
+A tuple holds the data and `extend` gives it methods. No vtable and no hidden field.
+= הטאפל מחזיק את הנתונים ו-`extend` נותן לו מתודות. בלי vtable ובלי שדה נסתר.
+JSON from a type
+= JSON מתוך טיפוס
+The compiler reads the notes between backticks and writes the serializer for you.
+= המהדר קורא את ההערות שבין הגרשיים ההפוכים וכותב עבורכם את הסריאליזציה.
+Really big numbers
+= מספרים ממש גדולים
+From 8 to 2048 bits with the same operators, and without a library.
+= מ-8 עד 2048 ביט עם אותם אופרטורים, ובלי ספרייה.
+Switch with guards
+= switch עם תנאים
+A case never falls into the next one, and the whole `switch` is a value.
+= case לעולם לא נופל לבא אחריו, וכל ה-`switch` הוא ערך.
+One source, many machines
+= קוד מקור אחד, הרבה מכונות
+The block of another target never reaches the compiler.
+= הבלוק של יעד אחר לעולם לא מגיע למהדר.
+Down to the bit
+= עד הביט האחרון
+Turns on the LED of an Arduino Uno. Registers are part of the language.
+= מדליק את ה-LED של Arduino Uno. אוגרים הם חלק מהשפה.
+Precompiler, ships with Carla
+= קדם-מהדר, מגיע עם Carla
+The precompiler. It joins the files of your project and expands the macros before the compiler sees them, so @for can write the same method for ten types and you write it once.
+= הקדם-מהדר. הוא מחבר את קובצי הפרויקט ומרחיב את המאקרואים לפני שהמהדר רואה אותם. כך @for כותב את אותה מתודה לעשרה טיפוסים, ואתם כותבים אותה פעם אחת.
+
+A Person is 16 bytes, and nothing else.
+= Person הוא 16 בתים, ותו לא.
+Add a birthday
+= הוסיפו יום הולדת
+bytes 0 to 7
+= בתים 0 עד 7
+bytes 8 to 15
+= בתים 8 עד 15
+Old enough. Again?
+= גדול מספיק. שוב?
+Start again
+= מההתחלה
+A User has three fields.
+= ל-User יש שלושה שדות.
+Choose the ones that go out
+= בחרו אילו ייצאו
+The number, as user_id
+= המספר, בתור user_id
+The name
+= השם
+The one that has no name
+= זה שאין לו שם
+Each type has the same operators.
+= לכל טיפוס יש אותם אופרטורים.
+Drag it to 300
+= גררו עד 300
+% of the % bits
+= % מתוך % ביטים
+The first case that is right takes it.
+= ה-case הראשון שמתאים לוקח אותו.
+Drag the status
+= גררו את הסטטוס
+A board, with no system
+= לוח, בלי מערכת הפעלה
+What is for another machine never gets to the compiler.
+= מה שמיועד למכונה אחרת לעולם לא מגיע למהדר.
+Choose where it goes
+= בחרו לאן זה הולך
+Only the 13
+= רק 13
+Turn all of them on
+= להדליק את כולם
+A light needs both: a pin that is an output, and that is on.
+= נורה צריכה את שניהם: פין שהוא יציאה, ושהוא דולק.
+Touch the bits
+= געו בביטים
+pin
+= פין
+
+# ---------------------------------------------------------------- carla-ui and carla-http
+The whole app in one language
+= כל האפליקציה בשפה אחת
+The screen and the server are both Carla. The same types, the same tools, and only one language to learn.
+= המסך והשרת שניהם Carla. אותם טיפוסים, אותם כלים, ורק שפה אחת ללמוד.
+One code for the window, the web and the phone
+= קוד אחד לחלון, לאינטרנט ולטלפון
+Apps in the style of Flutter: you say how the screen is for the values of now, and only what changed is drawn again. This page is made with it.
+= אפליקציות בסגנון Flutter: אומרים איך המסך נראה עבור הערכים של עכשיו, ורק מה שהשתנה מצויר מחדש. הדף הזה נבנה איתו.
+In a desktop it is for Linux and Windows on x86_64. The web needs a browser with memory64: Chrome 133 or Firefox 134, and not Safari yet.
+= בשולחן העבודה הוא מיועד ל-Linux ול-Windows על x86_64. באינטרנט נדרש דפדפן עם memory64: ‏Chrome 133 או Firefox 134, ו-Safari עדיין לא.
+Read the guide
+= לקריאת המדריך
+All the examples
+= כל הדוגמאות
+The code of this page
+= הקוד של הדף הזה
+No setState
+= בלי setState
+Change your values in the function of a button. After each event the screen is made again, and only what is different changes.
+= משנים את הערכים בפונקציה של כפתור. אחרי כל אירוע המסך נבנה מחדש, ורק מה ששונה משתנה.
+More than 90 widgets
+= יותר מ-90 ווידג׳טים
+Tables, charts, modals, notices, menus, calendars. A list with a million items only makes the ones that you see.
+= טבלאות, תרשימים, חלונות מודאליים, התראות, תפריטים, לוחות שנה. רשימה עם מיליון פריטים יוצרת רק את אלה שרואים.
+You don't write HTML
+= לא כותבים HTML
+Qt draws it in Linux and in Windows. In the web it is WebAssembly made by Morgana: the first example here is one file of 155 KB.
+= ב-Linux וב-Windows מצייר Qt. באינטרנט זה WebAssembly שנוצר ב-Morgana: הדוגמה הראשונה כאן היא קובץ אחד של 155 KB.
+Names, and not numbers
+= שמות, ולא מספרים
+`.center`, `.danger`, `Icon(.rocket_launch)`: all of the icons and the fonts of Google are there, by their names.
+= `.center`, `.danger`, `Icon(.rocket_launch)`: כל הסמלים והגופנים של Google נמצאים שם, לפי שמם.
+A counter
+= מונה
+A tuple with the values, and a `build` that says how they look. There is no `setState`.
+= טאפל עם הערכים, ו-`build` שאומר איך הם נראים. אין `setState`.
+A form
+= טופס
+A field writes in its value by itself, and what is wrong with it goes under it.
+= שדה כותב לערך שלו בעצמו, ומה ששגוי בו מופיע מתחתיו.
+A modal
+= חלון מודאלי
+It goes in any place of the `build`. Notices, drawers and menus are like it.
+= הוא יכול להיות בכל מקום ב-`build`. התראות, מגירות ותפריטים פועלים כמוהו.
+A million rows
+= מיליון שורות
+Only the ones that are seen exist. A tap on a title asks for another order.
+= קיימות רק השורות שרואים. לחיצה על כותרת מבקשת סדר אחר.
+Charts, and a font
+= תרשימים, וגופן
+The font comes from Google one time, and stays.
+= הגופן מגיע מ-Google פעם אחת, ונשאר.
+HTTP/3 without a proxy in front of it
+= HTTP/3 בלי proxy לפניו
+Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
+= נתיבים, middleware, ‏JSON, קבצים ו-WebSocket. ‏HTTP/3, ‏HTTP/2 ו-HTTP/1.1 עונים באותו פורט, והשירות שלכם זהה לשלושתם.
+What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
+= מה שכותבים הוא Carla, והמנוע שמתחת כתוב ב-Rust. מיועד ל-Linux ול-Windows על x86_64.
+See its functions
+= לפונקציות שלו
+How it was measured
+= איך זה נמדד
+Three protocols, one port
+= שלושה פרוטוקולים, פורט אחד
+The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by itself, to try it now.
+= הלקוח בוחר HTTP/3, ‏HTTP/2 או HTTP/1.1. ‏`init_dev` יוצר אישור בעצמו, כדי לנסות עכשיו.
+Next to axum
+= לצד axum
+288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
+= 288 אלף בקשות בשנייה עם 14 MB של זיכרון. המספרים נמצאים בחלק הבא, כולל אלה שבהם הוא מפסיד.
+Middlewares are functions
+= Middleware הם פונקציות
+They go before the service in its route. One of them can answer, change what comes after it, or refuse.
+= הם באים לפני השירות בנתיב שלו. כל אחד מהם יכול לענות, לשנות את מה שבא אחריו או לסרב.
+It is live, too
+= גם בזמן אמת
+WebSocket and events of the server work over the three protocols, and a service that waits doesn't stop the others.
+= WebSocket ואירועי שרת עובדים בשלושת הפרוטוקולים, ושירות שממתין לא עוצר את האחרים.
+Hello, HTTP/3
+= שלום, HTTP/3
+A service is a function that gets the request and what answers it.
+= שירות הוא פונקציה שמקבלת את הבקשה ואת מה שעונה עליה.
+A JSON API
+= API של JSON
+A value of the body by its path. When it isn't there, it is `nil`.
+= ערך מגוף הבקשה לפי הנתיב שלו. כשהוא לא שם, הוא `nil`.
+A middleware
+= Middleware
+The last function of a route is the service. The ones before it are middlewares.
+= הפונקציה האחרונה בנתיב היא השירות. אלה שלפניה הן middleware.
+A WebSocket
+= WebSocket
+A tuple with three functions, and each connection has its own.
+= טאפל עם שלוש פונקציות, ולכל חיבור יש אחד משלו.
+Live events
+= אירועים בזמן אמת
+The answer goes little by little, and the others don't wait for it.
+= התשובה נשלחת לאט לאט, והאחרים לא מחכים לה.
+A server doesn't run in a browser: this is what the real one answers.
+= שרת לא רץ בדפדפן: זה מה שהשרת האמיתי עונה.
+Choose how to ask
+= בחרו איך לבקש
+Send another name, or none
+= שלחו שם אחר, או בלי שם
+no name
+= בלי שם
+Send the key
+= שלחו את המפתח
+Say something
+= אמרו משהו
+hi
+= היי
+Send
+= שליחה
+Listen to it
+= האזינו לו
+Listening...
+= מאזין...
+Connect
+= התחברות
+
+# ---------------------------------------------------------------- the benchmarks
+Fast, and the numbers are here
+= מהירה, והמספרים כאן
+Carla has its own backend, and runs next to the languages that have LLVM behind them. Where it loses, you see it here too.
+= ל-Carla יש backend משלה, והיא רצה לצד השפות ש-LLVM עומד מאחוריהן. גם איפה שהיא מפסידה, רואים את זה כאן.
+Pure computing
+= חישוב טהור
+Speed compared with Carla. A longer bar is better.
+= המהירות ביחס ל-Carla. עמודה ארוכה יותר טובה יותר.
+Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.
+= Carla היא 1x: מספר נמוך יותר הוא איטי יותר, וגבוה יותר הוא מהיר יותר. Carla מפסידה בכמה תוכניות, כמו fib, ‏knapsack ו-nbody. חציון של 10 הרצות על Ryzen 5 4600G עם Linux, על ליבה אחת.
+The 27 programs
+= 27 התוכניות
+Average of 27 programs
+= ממוצע של 27 תוכניות
+Race
+= מרוץ
+Racing...
+= במרוץ...
+finished
+= סיימה
+and
+= ו-
+at the same time
+= באותו הזמן
+got there first
+= הגיעה ראשונה
+Faster than Carla by
+= מהירה מ-Carla ב-
+We don't win all of them.
+= אנחנו לא מנצחים בכולן.
+Choose another program: the result isn't always this one.
+= בחרו תוכנית אחרת: התוצאה לא תמיד כזאת.
+HTTP server
+= שרת HTTP
+Requests per second for each MB of RAM. A longer bar is better.
+= בקשות בשנייה לכל MB של RAM. עמודה ארוכה יותר טובה יותר.
+% thousand requests/s with % MB
+= % אלף בקשות בשנייה עם % MB
+The servers and the script
+= השרתים והסקריפט
+512 connections, one request at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.
+= 512 חיבורים, בקשה אחת בכל פעם בכל חיבור. אף בקשה לא נכשלה באף אחד מהם. 6 תהליכוני CPU לשרת, RAM בשיא.
+24 connections, 64 requests at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.
+= 24 חיבורים, 64 בקשות בכל פעם בכל חיבור. אף בקשה לא נכשלה באף אחד מהם. 6 תהליכוני CPU לשרת, RAM בשיא.
+24 connections, 16 requests at a time in each. Node has no HTTP/3 server. axum has none of its own: here quinn receives the requests.
+= 24 חיבורים, 16 בקשות בכל פעם בכל חיבור. ל-Node אין שרת HTTP/3. ל-axum אין אחד משלו: כאן quinn מקבל את הבקשות.
+Bun.serve, 6 processes
+= Bun.serve, ‏6 תהליכים
+node:http, 6 processes
+= node:http, ‏6 תהליכים
+node:http2, 6 processes
+= node:http2, ‏6 תהליכים
+
+# ---------------------------------------------------------------- the targets
+It runs on these
+= היא רצה על אלה
+The same language from a desktop to a chip with 2 KiB of RAM. Pick a processor to see its command.
+= אותה שפה, ממחשב שולחני ועד שבב עם 2 KiB של RAM. בחרו מעבד כדי לראות את הפקודה שלו.
+All the targets
+= כל פלטפורמות היעד
+Microcontrollers
+= מיקרו-בקרים
+Morgana's own optimizer and register allocator. The benchmarks above are this target.
+= האופטימייזר ומקצה האוגרים של Morgana עצמה. מדדי הביצועים שלמעלה הם של היעד הזה.
+A Mach-O binary, also when the build machine is Linux. Needs clang and ld64.lld, or Xcode.
+= קובץ בינארי Mach-O, גם כשמהדרים ב-Linux. נדרשים clang ו-ld64.lld, או Xcode.
+From a server to the phone in your pocket. On Android you can compile inside Termux.
+= משרת ועד הטלפון שבכיס. ב-Android אפשר להדר בתוך Termux.
+Bare metal
+= בלי מערכת הפעלה
+F103, F205 and F405. You get the whole firmware: startup, linker script, .elf, .bin and .hex.
+= F103, ‏F205 ו-F405. מקבלים את הקושחה השלמה: קוד אתחול, linker script, ‏.elf, ‏.bin ו-.hex.
+The Xtensa backend is made by Morgana, and the result goes inside a project of ESP-IDF.
+= ה-backend של Xtensa נכתב ב-Morgana, והתוצאה נכנסת לפרויקט ESP-IDF.
+Linux, bare metal, ESP32-C3
+= Linux, בלי מערכת הפעלה, ESP32-C3
+RV64 with Linux, the ESP32-C3, or any RV32 core with the extensions that you choose.
+= RV64 עם Linux, ה-ESP32-C3, או כל ליבת RV32 עם ההרחבות שתבחרו.
+Bare metal, Arduino Uno
+= בלי מערכת הפעלה, Arduino Uno
+2 KiB of RAM and 64-bit integers anyway. The build needs an override in the Sake file: see the Sake docs.
+= 2 KiB של RAM ובכל זאת מספרים של 64 ביט. הבנייה דורשת override בקובץ Sake: ראו בתיעוד של Sake.
+Your chip
+= השבב שלכם
+Any Cortex-M, any RV32
+= כל Cortex-M, כל RV32
+Choose the core and get a static archive. The startup and the HAL are the ones of your vendor.
+= בחרו את הליבה וקבלו ספרייה סטטית. קוד האתחול וה-HAL הם של היצרן שלכם.
+
+# ---------------------------------------------------------------- Morgana
+Machine code without a mountain of LLVM
+= קוד מכונה בלי הר של LLVM
+A small text language that becomes a binary. Carla uses it, and your own compiler can too: write a file, call one function.
+= שפת טקסט קטנה שהופכת לקובץ בינארי. Carla משתמשת בה, וגם המהדר שלכם יכול: כתבו קובץ וקראו לפונקציה אחת.
+Use it in your compiler
+= שימוש במהדר שלכם
+All the instructions
+= כל ההוראות
+You learn it in an afternoon
+= לומדים אותה באחר צהריים אחד
+About 50 instructions with one shape. No phi nodes, no metadata, no builder API that changes in every version.
+= כ-50 הוראות בצורה אחידה. בלי צומתי phi, בלי מטא-נתונים, בלי API שמשתנה בכל גרסה.
+One library, one function
+= ספרייה אחת, פונקציה אחת
+Give it a .morg file and a target. It assembles, links and leaves a binary, called from C or from anything that calls C.
+= תנו לה קובץ .morg ויעד. היא ממירה, מקשרת ומשאירה קובץ בינארי, בקריאה מ-C או מכל דבר שקורא ל-C.
+It does the hard part
+= היא עושה את החלק הקשה
+Tuple layout, stack, calling conventions and register allocation belong to it. You only say what the program does.
+= פריסת הטאפלים, המחסנית, מוסכמות הקריאה והקצאת האוגרים הם באחריותה. אתם רק אומרים מה התוכנית עושה.
+Made for hardware too
+= נוצרה גם עבור חומרה
+A bit of a register is one instruction. AVR and Xtensa are backends of its own, and LLVM is an optional one for the rest.
+= ביט של אוגר הוא הוראה אחת. AVR ו-Xtensa הם backend משלה, ו-LLVM הוא אופציונלי לכל השאר.
+Hello, kernel
+= שלום, קרנל
+Two system calls, no libc. The text is written as its bytes.
+= שתי קריאות מערכת, בלי libc. הטקסט נכתב כבתים שלו.
+Recursion
+= רקורסיה
+`@_ :` names the parameters, `brez` jumps when the value is zero.
+= `@_ :` נותן שמות לפרמטרים, ו-`brez` קופץ כשהערך הוא אפס.
+A loop, with libc
+= לולאה, עם libc
+What changes lives in an `alloc`. There are no phi nodes to place.
+= מה שמשתנה גר ב-`alloc`. אין צומתי phi שצריך למקם.
+Pointers
+= מצביעים
+`alloc` is a slot and `ptr` is an address. Every access says its type.
+= `alloc` הוא תא ו-`ptr` הוא כתובת. כל גישה אומרת את הטיפוס שלה.
+One bit of one port is one instruction. This one is for the ATmega328P.
+= ביט אחד של פורט אחד הוא הוראה אחת. זו מיועדת ל-ATmega328P.
+A text is only its bytes, and the kernel gets how many they are.
+= טקסט הוא רק הבתים שלו, והקרנל מקבל כמה הם.
+Write something
+= כתבו משהו
+gives %
+= נותנת %
+runs
+= רצה
+waits
+= ממתינה
+Each call waits for the one that it made.
+= כל קריאה ממתינה לקריאה שהיא יצרה.
+Press play
+= לחצו על הפעלה
+Two slots change, and nothing else.
+= שני תאים משתנים, ותו לא.
+up to %
+= עד %
+`increment` gets where the number is, and not the number.
+= `increment` מקבלת את המקום שבו המספר נמצא, ולא את המספר.
+it starts with
+= מתחיל ב-
+An instruction changes one bit, and the others stay as they are.
+= הוראה משנה ביט אחד, והאחרים נשארים כפי שהם.
+Touch a pin, and again
+= געו בפין, ושוב
+Play
+= הפעלה
+Pause
+= השהיה
+Play again
+= שוב
+Step
+= צעד
+
+# ---------------------------------------------------------------- Runa
+Compile-time runtime
+= Runtime של זמן ההידור
+Lua where your program needs a brain
+= Lua במקום שבו התוכנית צריכה מוח
+It runs Lua inside a program. In Carla it answers one question for each block of code: does this target need it?
+= היא מריצה Lua בתוך תוכנית. ב-Carla היא עונה על שאלה אחת לכל בלוק קוד: האם היעד הזה צריך אותו?
+Runa runs a subset of Lua. `else`, nested loops and the standard library of Lua are not there yet, and the docs list what else is missing.
+= Runa מריצה תת-קבוצה של Lua. ‏`else`, לולאות מקוננות והספרייה הסטנדרטית של Lua עדיין לא שם, והתיעוד מפרט מה עוד חסר.
+Embed it in C
+= הטמעה ב-C
+What is missing
+= מה חסר
+Build rules that you can read
+= כללי בנייה שאפשר לקרוא
+A condition is `os == Linux and debug == 1`. It lives in a script of your project, and not in flags of the compiler.
+= תנאי הוא `os == Linux and debug == 1`. הוא נמצא בסקריפט של הפרויקט, ולא בדגלים של המהדר.
+What is false disappears
+= מה ששגוי נעלם
+The block of another target is gone before the compiler looks at it. It costs nothing, not even a branch.
+= הבלוק של יעד אחר נעלם לפני שהמהדר מסתכל עליו. זה לא עולה כלום, אפילו לא קפיצה.
+A header of 95 lines
+= קובץ header של 95 שורות
+Your C function goes in as a plain pointer. No bindings to generate and no stack to count by hand.
+= פונקציית ה-C שלכם נכנסת כמצביע רגיל. בלי bindings לייצר ובלי מחסנית לספור ביד.
+Clear ownership
+= בעלות ברורה
+Each value that crosses the border is yours to free, or belongs to Runa. The header says which.
+= כל ערך שחוצה את הגבול הוא שלכם לשחרור, או שייך ל-Runa. ה-header אומר איזה מהם.
+In a constexpr
+= בתוך constexpr
+The condition is Lua, with the names of your project.
+= התנאי הוא Lua, עם השמות של הפרויקט שלכם.
+A configuration script
+= סקריפט תצורה
+Tables, conditions and text, in the syntax that everybody knows.
+= טבלאות, תנאים וטקסט, בתחביר שכולם מכירים.
+Host it in C
+= אירוח ב-C
+Your function is a plain C pointer. There is nothing to generate.
+= הפונקציה שלכם היא מצביע C רגיל. אין מה לייצר.
+Data from C
+= נתונים מ-C
+A table goes in, a value comes out. Every value has one clear owner.
+= טבלה נכנסת, ערך יוצא. לכל ערך יש בעלים אחד ברור.
+The compiler asks Runa, and keeps the first one that is true.
+= המהדר שואל את Runa, ושומר את הראשון שנכון.
+Change the machine
+= שנו את המכונה
+The rule is in the script, and not in the program that reads it.
+= הכלל נמצא בסקריפט, ולא בתוכנית שקוראת אותו.
+Change the board
+= שנו את הלוח
+pins %
+= פינים %
+double_it, in C
+= double_it, ב-C
+The number goes to C and comes back.
+= המספר הולך ל-C וחוזר.
+Drag it
+= גררו
+The table is of C, and Lua reads it.
+= הטבלה שייכת ל-C, ו-Lua קוראת אותה.
+Ask for a field
+= בקשו שדה
+
+# ---------------------------------------------------------------- Eva
+Configuration
+= תצורה
+A config file that does its homework
+= קובץ תצורה שמכין שיעורי בית
+Defaults, environment and repeated values are solved inside the file. Your program opens it and finds everything ready.
+= ברירות מחדל, משתני סביבה וערכים חוזרים נפתרים בתוך הקובץ. התוכנית שלכם פותחת אותו ומוצאת הכול מוכן.
+The functions
+= הפונקציות
+Read it from C
+= קריאה מ-C
+Less code around your config
+= פחות קוד סביב התצורה
+A default is `else(env("PORT"), 8080)`. That is one line in the file, and not a ladder of ifs in each program that reads it.
+= ברירת מחדל היא `else(env("PORT"), 8080)`. זו שורה אחת בקובץ, ולא סולם של if בכל תוכנית שקוראת אותו.
+Write a value once
+= כותבים ערך פעם אחת
+`ref(host)` uses it again. The address, the health check and the log line never disagree about the port.
+= `ref(host)` משתמש בו שוב. הכתובת, בדיקת התקינות ושורת הלוג לעולם לא חלוקות לגבי הפורט.
+It is not a programming language
+= זו לא שפת תכנות
+No loops and no user functions. A file always ends, and anyone on the team can change it without fear.
+= בלי לולאות ובלי פונקציות משתמש. קובץ תמיד מסתיים, וכל אחד בצוות יכול לשנות אותו בלי פחד.
+Indentation means nothing
+= להזחה אין משמעות
+Sections start with @ and maps have braces. Two spaces too many never took a server down.
+= חלקים מתחילים ב-@ ולמפות יש סוגריים מסולסלים. שני רווחים מיותרים מעולם לא הפילו שרת.
+A server
+= שרת
+The default host and the address are decided in the file, not in your code.
+= ברירת המחדל של ה-host והכתובת נקבעות בקובץ, ולא בקוד שלכם.
+Merge the defaults
+= מיזוג ברירות המחדל
+`deepmerge` keeps what the user didn't change, also inside other maps.
+= `deepmerge` שומר את מה שהמשתמש לא שינה, גם בתוך מפות אחרות.
+Every Carla project has one: what to build, and for which machines.
+= לכל פרויקט Carla יש אחד: מה לבנות, ולאילו מכונות.
+Clean text
+= טקסט נקי
+Paths and text are ready before your program sees them.
+= נתיבים וטקסטים מוכנים לפני שהתוכנית שלכם רואה אותם.
+The functions are resolved already: C sees only the results.
+= הפונקציות כבר נפתרו: C רואה רק את התוצאות.
+The file asks the system, and has an answer for when it says nothing.
+= הקובץ שואל את המערכת, ויש לו תשובה למקרה שהיא לא אומרת כלום.
+Set the variable, and drag the port
+= הגדירו את המשתנה, וגררו את הפורט
+port %
+= פורט %
+There is no such port: `clamp` brings it to 65535.
+= אין פורט כזה: `clamp` מביא אותו ל-65535.
+It is a port, so `clamp` leaves it as it is.
+= זה פורט תקין, ולכן `clamp` משאיר אותו כפי שהוא.
+The user only writes what is different.
+= המשתמש כותב רק את מה ששונה.
+Try merge in the place of deepmerge
+= נסו merge במקום deepmerge
+tls.on is lost: merge changed the whole map.
+= tls.on אבד: merge החליף את כל המפה.
+Nothing of the base was lost.
+= שום דבר מהבסיס לא אבד.
+One `carla build` makes all of the ones that are here.
+= `carla build` אחד בונה את כל אלה שכאן.
+Choose the machines
+= בחרו את המכונות
+Linux on a PC
+= Linux על PC
+The web
+= האינטרנט
+The program gets the name, the type and the text already made.
+= התוכנית מקבלת את השם, הסוג והטקסט מוכנים.
+Choose a file
+= בחרו קובץ
+This is the config.eva that the program opens.
+= זה קובץ ה-config.eva שהתוכנית פותחת.
+Change the file, and not the program
+= שנו את הקובץ, ולא את התוכנית
+
+# ---------------------------------------------------------------- Sake
+Build language
+= שפת בנייה
+If it runs in a terminal, it fits here
+= אם זה רץ בטרמינל, זה מתאים לכאן
+The file that says how the output of the compiler becomes a program. Shell commands, with names, conditions and good error messages.
+= הקובץ שאומר איך הפלט של המהדר הופך לתוכנית. פקודות shell, עם שמות, תנאים והודעות שגיאה טובות.
+No plugins
+= בלי תוספים
+A step is the command that you would type, between backticks. What you already know is all that you need.
+= צעד הוא הפקודה שהייתם מקלידים, בין גרשיים הפוכים. מה שאתם כבר יודעים הוא כל מה שצריך.
+It tells you what is missing
+= הוא אומר לכם מה חסר
+Tools are checked before the build. The message is yours, so it can say how to install them.
+= הכלים נבדקים לפני הבנייה. ההודעה היא שלכם, ולכן היא יכולה לומר איך להתקין אותם.
+A runner
+= Runner
+What is between backticks runs in the shell.
+= מה שבין הגרשיים ההפוכים רץ ב-shell.
+A missing tool
+= כלי חסר
+The rule runs when a dependency isn't there. `{@}` is its name.
+= הכלל רץ כשתלות לא נמצאת. `{@}` הוא השם שלה.
+Only what changes
+= רק מה שמשתנה
+Bring the defaults and override one step.
+= הביאו את ברירות המחדל והחליפו צעד אחד.
+Who calls the runner says what `who` is.
+= מי שקורא ל-runner אומר מהו `who`.
+Write a name
+= כתבו שם
+They are checked before anything runs.
+= הם נבדקים לפני שמשהו רץ.
+Install and remove them
+= התקינו והסירו אותם
+All of them are here: the runner starts.
+= כולם כאן: ה-runner מתחיל.
+The build stops, with the message of the rule.
+= הבנייה נעצרת, עם ההודעה של הכלל.
+The rest of the build is still the one of Basic.
+= שאר הבנייה היא עדיין של Basic.
+Change this step
+= שנו את הצעד הזה
+Small
+= קטן
+Fast
+= מהיר
+To debug
+= לניפוי שגיאות
+Make the .hex too
+= ליצור גם .hex
+
+# ---------------------------------------------------------------- the Discord
+Join the server
+= הצטרפות לשרת
+Join our Discord
+= הצטרפו ל-Discord שלנו
+This is where I share what's new in the language: project status, updates on related projects, the open-source community and more. Come follow the ecosystem, ask questions and help shape it.
+= כאן מתפרסם מה שחדש בשפה: מצב הפרויקט, עדכונים על פרויקטים קשורים, קהילת הקוד הפתוח ועוד. בואו לעקוב אחרי האקוסיסטם, לשאול שאלות ולעזור לעצב אותו.
+language news
+= חדשות השפה
+project status
+= מצב הפרויקט
+related projects
+= פרויקטים קשורים
+open source
+= קוד פתוח
+questions & help
+= שאלות ועזרה

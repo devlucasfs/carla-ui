@@ -30,7 +30,7 @@ extend Site {
             let shown := if c == 10 : "\\n" else if c == 32 || c > 126 : "" else ui_keep(&letter as c_strz);
             bytes.add(Column(mono(shown, 15, WHITE)::height(20), mono(&hex as c_strz, 12, 0xFFF6BFD9))::gap(2)::cross(.center)::pad(7, 5)::fill(PANEL)::border(white(26), 1)::radius(6));
         }
-        toy_frame("A text is only its bytes, and the kernel gets how many they are.", "Write something", ROSE, Column(TextField(&message, "Hello, Morgana!")::on_change(::Site.hello_changed, self)::max_width(420), bytes)::gap(16)::cross(.stretch))
+        toy_frame("A text is only its bytes, and the kernel gets how many they are.", "Write something", ROSE, Column(TextField(&message, "Hello, Morgana!")::on_change(::Site.hello_changed, self)::max_width(420), bytes.left_to_right())::gap(16)::cross(.stretch))
     }
 
     -- The calls that wait for the one that is inside of them
@@ -70,7 +70,7 @@ extend Site {
         let memory := Wrap(
             slot("counter", slot_number(if now >= 5 : first + 1 else first, now >= 1), now == 1 || now == 5), Icon(if now >= 2 : IconName.arrow_back else IconName.remove)::color(if now >= 2 : ROSE else Alpha(MUTED, 70))::width(30)::height(30),
             slot("p", mono(if now >= 2 : "&counter" else "?", 18, if now >= 2 : 0xFFE05CFF else MUTED)::bold()::height(35), now == 2), slot("v", slot_number(first, now >= 3), now == 3), slot("v2", slot_number(first + 1, now >= 4), now == 4),
-        )::gap(10)::cross(.center);
+        )::gap(10)::cross(.center)::left_to_right();
         toy_frame("`increment` gets where the number is, and not the number.", "Press play", ROSE, Column(
             Row(mono(Say("it starts with"), 14, MUTED), Number(&first, 0, 200)::on_change(::Site.pointer_changed, self))::gap(12), memory, self.*.player_bar(POINTER),
         )::gap(16)::cross(.stretch))
@@ -82,8 +82,8 @@ extend Site {
         let pins := Row()::gap(if is_wide() : 12 else 6);
         for let k : 0..6 {
             let i := 5 - k; let chosen := pin == i;
-            pins.add(Column(led(chosen && pin_on, 40), Textf("%", 8 + i)::font(CODE_FONT)::size(13)::bold()::color(if chosen : WHITE else MUTED), Textf("bit %", i)::size(11)::color(MUTED))::gap(4)::cross(.center)::pad(6, 8)::radius(9)::border(if chosen : ROSE else white(20), 1)::on_tap(::Site.choose_pin, self)::value(i));
+            pins.add(Column(led(chosen && pin_on, 40), Textf("%", 8 + i)::font(CODE_FONT)::size(13)::bold()::color(if chosen : WHITE else MUTED), Textf(Say("bit %"), i)::size(11)::color(MUTED))::gap(4)::cross(.center)::pad(6, 8)::radius(9)::border(if chosen : ROSE else white(20), 1)::on_tap(::Site.choose_pin, self)::value(i));
         }
-        toy_frame("An instruction changes one bit, and the others stay as they are.", "Touch a pin, and again", ROSE, pins)
+        toy_frame("An instruction changes one bit, and the others stay as they are.", "Touch a pin, and again", ROSE, pins.left_to_right())
     }
 }

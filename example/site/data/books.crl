@@ -1,4 +1,4 @@
--- The books of the docs. Their texts are ../docs/*.md: see ../docs/get.sh
+-- The books of the docs, in each language. The texts in English are ../docs/*.md: see ../docs/get.sh. The others are in a folder of ../docs
 ..@import("./../../../include.h.crl");
 
 our const BOOKS := 6;
@@ -11,13 +11,56 @@ using Book = |
     c_strz `id:"book_text"`
 |;
 
+-- The languages of the page. The numbers are also the ones of the books: the ones of a language are together
+@for |name, number| in (|ENGLISH, 0|, |PORTUGUESE, 1|, |SPANISH, 2|, |MANDARIN, 3|, |DARIJA, 4|, |HEBREW, 5|) { our const $name := $number; }
+our const LANGUAGES_OF_PAGE := 6;
+
+-- `i` is the book, and BOOKS more for each language
 Book book_of = fn(int i) {
-    switch i {
-        case 1: Book { "stdlib",  "Standard library", 0xFFC77DFF, @embed("./../docs/stdlib.md") }
-        case 2: Book { "morgana", "Morgana",          0xFFFF80AB, @embed("./../docs/morgana.md") }
-        case 3: Book { "runa",    "Runa",             0xFFB39DFF, @embed("./../docs/runa.md") }
-        case 4: Book { "eva",     "Eva",              0xFFFF9800, @embed("./../docs/eva.md") }
-        case 5: Book { "sake",    "Sake",             0xFFE53935, @embed("./../docs/sake.md") }
-        default: Book { "carla",  "Carla",            0xFFFF4081, @embed("./../docs/carla.md") }
+    let text := { c_strz -> switch i {
+        case 0: @embed("./../docs/carla.md")
+        case 1: @embed("./../docs/stdlib.md")
+        case 2: @embed("./../docs/morgana.md")
+        case 3: @embed("./../docs/runa.md")
+        case 4: @embed("./../docs/eva.md")
+        case 5: @embed("./../docs/sake.md")
+        case 6: @embed("./../docs/pt/carla.md")
+        case 7: @embed("./../docs/pt/stdlib.md")
+        case 8: @embed("./../docs/pt/morgana.md")
+        case 9: @embed("./../docs/pt/runa.md")
+        case 10: @embed("./../docs/pt/eva.md")
+        case 11: @embed("./../docs/pt/sake.md")
+        case 12: @embed("./../docs/es/carla.md")
+        case 13: @embed("./../docs/es/stdlib.md")
+        case 14: @embed("./../docs/es/morgana.md")
+        case 15: @embed("./../docs/es/runa.md")
+        case 16: @embed("./../docs/es/eva.md")
+        case 17: @embed("./../docs/es/sake.md")
+        case 18: @embed("./../docs/zh/carla.md")
+        case 19: @embed("./../docs/zh/stdlib.md")
+        case 20: @embed("./../docs/zh/morgana.md")
+        case 21: @embed("./../docs/zh/runa.md")
+        case 22: @embed("./../docs/zh/eva.md")
+        case 23: @embed("./../docs/zh/sake.md")
+        case 24: @embed("./../docs/ary/carla.md")
+        case 25: @embed("./../docs/ary/stdlib.md")
+        case 26: @embed("./../docs/ary/morgana.md")
+        case 27: @embed("./../docs/ary/runa.md")
+        case 28: @embed("./../docs/ary/eva.md")
+        case 29: @embed("./../docs/ary/sake.md")
+        case 30: @embed("./../docs/he/carla.md")
+        case 31: @embed("./../docs/he/stdlib.md")
+        case 32: @embed("./../docs/he/morgana.md")
+        case 33: @embed("./../docs/he/runa.md")
+        case 34: @embed("./../docs/he/eva.md")
+        default: @embed("./../docs/he/sake.md")
+    } };
+    switch i % BOOKS {
+        case 1: Book { "stdlib",  "Standard library", 0xFFC77DFF, text }
+        case 2: Book { "morgana", "Morgana",          0xFFFF80AB, text }
+        case 3: Book { "runa",    "Runa",             0xFFB39DFF, text }
+        case 4: Book { "eva",     "Eva",              0xFFFF9800, text }
+        case 5: Book { "sake",    "Sake",             0xFFE53935, text }
+        default: Book { "carla",  "Carla",            0xFFFF4081, text }
     }
 }

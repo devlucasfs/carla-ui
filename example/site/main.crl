@@ -10,10 +10,10 @@
 --     play/            what only runs in a window: the wall. The chess and the studio are of ../
 --     toys/            what somebody can change over a code
 --     live.crl, live/  what each code becomes with that, and what it prints
---     data/            the texts and the numbers. pt.txt is the page in Portuguese
+--     data/            the texts and the numbers. The .txt are the page in the other languages
 --     language.crl     changes the language, and remembers it
 --     reader/          the docs, in /docs/<book>/<page>: finds the pages, and makes widgets of their markdown
---     docs/            the texts of the docs. They are of another repository: see docs/get.sh
+--     docs/            the texts of the docs. The ones in English are of another repository: see docs/get.sh. docs/pt, es and zh are the others
 --     examples/        the code that is shown, as real files
 --     head.html        what Google and the apps that show a link read, with assets/banner.jpg
 ..@import("./../../include.h.crl");
