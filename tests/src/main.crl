@@ -481,6 +481,20 @@ void addresses = fn(Score* score) {
     window.close(); Settle();
 }
 
+using Greeting = |int `id:"times"`|;
+extend Greeting { Widget* build = fn(self) { @destruct(self); Column(Text(Say("Save")), Textf(Say("% times"), times), Text(Say("Not there"))) } }
+void languages = fn(Score* score) {
+    let greeting := Greeting { 3 };
+    let window := OpenWindow("languages", 300, 200, ::Greeting.build, &greeting); Settle();
+    score.*.check("the texts of the code", Shows("Save") && Shows("3 times"));
+    Translations("# a note\nSave\n= Salvar\n\n% times\n= % vezes, não é?"); Settle();
+    score.*.check("another language, also in the last line", Shows("Salvar") && Shows("3 vezes, não é?") && Shows("Not there"));
+    Translations("Save\n= Guardar\n"); Settle();
+    score.*.check("and another", Shows("Guardar") && Shows("3 times"));
+    Translations(""); Settle(); score.*.check("and the first one again", Shows("Save") && Say("Save")::equals("Save"));
+    window.close(); Settle();
+}
+
 void many = fn(Score* score) {
     let app := App { 0, Field.init(), false, true, 3, 1, 1, Field.init(), 0, 0, 0 };
     let window := OpenWindow("many", 400, 700, ::App.build, &app); let v := &app; let first := 0;
@@ -497,7 +511,7 @@ void many = fn(Score* score) {
 @_start
 int main = fn() {
     let score := Score { 0, 0 };
-    events(&score); places(&score); lists(&score); windows(&score); more(&score); extra(&score); layers(&score); parts(&score); sizes(&score); addresses(&score); many(&score);
+    events(&score); places(&score); lists(&score); windows(&score); more(&score); extra(&score); layers(&score); parts(&score); sizes(&score); addresses(&score); languages(&score); many(&score);
     let all := &score;
     io.printf("% of % passed\n", all->0.* - all->1.*, all->0.*);
     all->1.*

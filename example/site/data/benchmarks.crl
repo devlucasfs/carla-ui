@@ -62,7 +62,7 @@ Times times_of = fn(int program) {
 -- The same programs, for a Dropdown: the first line is the average of all of them
 Widget* program_menu = fn(int* chosen) {
     Dropdown(chosen,
-        "Average of 27 programs",
+        Say("Average of 27 programs"),
         "sum", "ackermann", "collatz", "fib", "floyd", "matmul", "life",
         "insertion", "tak", "strsearch", "bsearch", "heapsort", "nqueens", "quicksort",
         "hashtable", "knapsack", "chase", "lcs", "nbody", "spectral", "primes",

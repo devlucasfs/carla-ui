@@ -21,7 +21,7 @@ extend Site {
         toy_frame("Each type has the same operators.", "Drag it to 300", ROSE, Column(
             Row(Textf("%!", up_to)::font(CODE_FONT)::size(26)::bold()::color(.white)::width(90), Expanded(Slider(&up_to, 1, MOST)::on_change(::Site.factorial_changed, self)))::gap(14)::wide(),
             types,
-            Column(Textf("% of the % bits", bits, size)::size(13)::color(MUTED), Progress(bits * 100 / size)::height(8))::gap(7)::cross(.stretch),
+            Column(Textf(Say("% of the % bits"), bits, size)::size(13)::color(MUTED), Progress(bits * 100 / size)::height(8))::gap(7)::cross(.stretch),
             Text(digits.as_cstr())::font(CODE_FONT)::size(13)::leading(150)::color(0xFFFFB86C)::min_height(if is_wide() : 160 else 0),
         )::gap(16)::cross(.stretch))
     }

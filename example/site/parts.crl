@@ -3,18 +3,20 @@
 ..@import("./site.crl");
 
 -- ------------------------------------------------------------------------------- texts
+-- What they get in English is shown in the language of the page: `Say`, with data/pt.txt
 
-Widget* title = fn(c_strz text, int size) { Text(text)::font(TITLE_FONT)::size(size)::bold()::color(.white)::leading(120) }
+Widget* title = fn(c_strz text, int size) { Text(Say(text))::font(TITLE_FONT)::size(size)::bold()::color(.white)::leading(120) }
 
 -- The name of a section, that goes from one color to the other
 Widget* big_title = fn(c_strz text, int from, int to) {
-    Text(text)::font(TITLE_FONT)::size(if is_wide() : 48 else 36)::bold()::ink(from, to)::leading(115)
+    Text(Say(text))::font(TITLE_FONT)::size(if is_wide() : 48 else 36)::bold()::ink(from, to)::leading(115)
 }
 
-Widget* about = fn(c_strz text, int size) { Text(text)::size(size)::color(MUTED)::leading(155) }
+Widget* about = fn(c_strz text, int size) { Text(Say(text))::size(size)::color(MUTED)::leading(155) }
 
 -- The same, and what is between ` has the color
-Widget* about_with_code = fn(c_strz text, int size, int color) {
+Widget* about_with_code = fn(c_strz english, int size, int color) {
+    let text := Say(english);
     let parts := Spans.init(); defer parts.deinit();
     let inside := false;
     for int i = 0; text[i] != 0; i++ {
@@ -26,9 +28,9 @@ Widget* about_with_code = fn(c_strz text, int size, int color) {
 }
 
 Widget* tag = fn(c_strz text, int color) {
-    Text(text)::size(13)::color(color)::pad(12, 4)::border(Alpha(color, 150), 1)::radius(20)
+    Text(Say(text))::size(13)::color(color)::pad(12, 4)::border(Alpha(color, 150), 1)::radius(20)
 }
-Widget* chip = fn(c_strz text) { Text(text)::font(CODE_FONT)::size(13)::color(.white)::pad(12, 6)::fill(.black)::radius(8) }
+Widget* chip = fn(c_strz text) { Text(Say(text))::font(CODE_FONT)::size(13)::color(.white)::pad(12, 6)::fill(.black)::radius(8) }
 
 -- ------------------------------------------------------------------------------- lines and dots
 
@@ -59,14 +61,14 @@ void open_docs = fn(c_strz path) {
 
 Widget* docs_button = fn(c_strz text, c_strz path, int color) {
     Row(
-        Text(text)::weight(600)::color(color),
+        Text(Say(text))::weight(600)::color(color),
         Icon(.arrow_forward)::color(color)::width(17)::height(17),
     )::gap(8)::pad(18, 11)::radius(10)::border(Alpha(color, 170), 1)::on_tap(::open_docs, path)
 }
 Widget* out_link = fn(c_strz text, c_strz url, int color) {
     Row(
         Icon(.open_in_new)::color(color)::width(16)::height(16),
-        Text(text)::size(13)::color(color),
+        Text(Say(text))::size(13)::color(color),
     )::gap(7)::pad(4, 9)::radius(8)::on_tap(::open_url, url)
 }
 

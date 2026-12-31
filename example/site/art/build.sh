@@ -32,18 +32,25 @@ examples=$here/../examples/carla_ui
 app a_form 420x450 "$examples/a_form.crl" & app charts 620x320 "$examples/charts.crl" &
 app studio 1280x800 "$root/example/studio.crl" & app studio_phone 390x800 "$root/example/studio.crl" & wait_all
 # the ones of the shelf
-app chess 880x612 "$root/example/chess/main.crl" & app wall 740x620 "$here/../play/wall.crl" & wait_all
-for one in chess wall studio; do cp "$work/shots/$one.png" "$work/shots/play_$one.png"; done
+app chess 880x612 "$root/example/chess/main.crl" & app wall 740x620 "$here/../play/wall.crl" & app calculator 340x500 "$root/example/calculator.crl" & wait_all
+for one in chess wall studio calculator; do cp "$work/shots/$one.png" "$work/shots/play_$one.png"; done
 cover ui & cover http & chip x86_64 & chip apple & wait_all
 chip aarch64 & chip stm32 & chip esp32 & chip riscv & wait_all
 chip atmega328p & chip your_chip & chip carla 1600x900 & wait_all
 
 python3 - "$work/shots" "$here/../assets" <<'P'
 import sys
-from PIL import Image
-for name in "play_chess play_wall play_studio carla-ui carla-http x86_64 apple aarch64 stm32 esp32 riscv atmega328p your_chip".split():
+from PIL import Image, ImageDraw
+def over_a_color(window):       # it is tall, and the card is wide: the window in the middle, over the colors of Carla
+    size = (1600, 1000); back = Image.linear_gradient("L").rotate(90).resize(size)
+    back = Image.composite(Image.new("RGB", size, "#FF4081"), Image.new("RGB", size, "#6A1B7A"), back)
+    window = window.resize((window.width * 900 // window.height, 900), Image.LANCZOS)
+    corners = Image.new("L", window.size); ImageDraw.Draw(corners).rounded_rectangle((0, 0, window.width - 1, window.height - 1), 30, 255)
+    back.paste(window, ((size[0] - window.width) // 2, 50), corners); return back
+for name in "play_chess play_wall play_studio play_calculator carla-ui carla-http x86_64 apple aarch64 stm32 esp32 riscv atmega328p your_chip".split():
     picture = Image.open(f"{sys.argv[1]}/{name}.png").convert("RGB")
     if name.startswith("carla-"): picture = picture.resize((2400, 1350), Image.LANCZOS)
+    if name == "play_calculator": picture = over_a_color(picture)
     if name.startswith("play_"): picture = picture.resize((900, 900 * picture.height // picture.width), Image.LANCZOS)
     if picture.size == (1600, 1600): picture = picture.resize((840, 840), Image.LANCZOS)
     picture.save(f"{sys.argv[2]}/{name}.webp", quality=88, method=6)

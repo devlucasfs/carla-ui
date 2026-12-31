@@ -50,7 +50,7 @@ extend Site {
         self.*.write_code(which, &now);
         write_program(now.as_cstr(), which >= HTTP_EXAMPLES && which < TARGET_COMMANDS, &text);
         SetClipboard(text.as_cstr());
-        Notify(.success, "Copied", if lang == .shell : "It goes in a terminal." else if lang == .eva || lang == .sake : "It is a whole file, ready to use." else "It is a whole program, ready to build.");
+        Notify(.success, Say("Copied"), if lang == .shell : Say("It goes in a terminal.") else if lang == .eva || lang == .sake : Say("It is a whole file, ready to use.") else Say("It is a whole program, ready to build."));
     }
 
     void go_to = fn(self, int section_key) {
@@ -73,7 +73,7 @@ extend Site {
     void toggle_search = fn(self) {
         @destruct(self);
         if !reader.is_open() { searching = !searching; return; }
-        if !FocusOn("Search the docs") { menu_open = true; }
+        if !FocusOn(Say("Search the docs")) { menu_open = true; }
     }
 
     -- The lines of `search_box`, in header.crl: the sections, the books, and two more

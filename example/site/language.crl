@@ -1,0 +1,48 @@
+-- The language of the page. The texts are in English in the code, and `Say` looks for them in data/pt.txt
+..@import("./../../include.h.crl");
+..@import("./site.crl");
+..@import("./parts.crl");
+..@import("./reader/reader.crl");
+..@import("files");
+..@import("text");
+
+-- Where the choice stays: in the web it is the localStorage of the page
+heap_string language_file = fn() {
+    let path := text_buf.init(64 as ulong);
+    path.push(DataFolder("carla-site")); path.push("/language");
+    path.finish()
+}
+
+extend Site {
+    void speak = fn(self, int which) {
+        @destruct(self);
+        language = which;
+        Translations(if which == PORTUGUESE : @embed("./data/pt.txt") else "");
+    }
+
+    void last_language = fn(self) {
+        let path := language_file(); defer path.deinit();
+        if var text, ok := read_file(path.as_cstr()); ok {
+            self.*.speak(if text.as_cstr()::starts_with("pt") : PORTUGUESE else ENGLISH);
+            text.deinit();
+        }
+    }
+
+    void change_language = fn(self) {
+        @destruct(self);
+        self.*.speak(if language == ENGLISH : PORTUGUESE else ENGLISH);
+        let path := language_file(); defer path.deinit();
+        _ = write_file(path.as_cstr(), if language == PORTUGUESE : "pt" else "en");
+        self.*.route();                                                 -- the title of the window
+    }
+
+    -- EN | PT, in the bar
+    Widget* language_button = fn(self) {
+        @destruct(self);
+        let names := Row()::gap(2);
+        @for |which, name| in (|ENGLISH, "EN"|, |PORTUGUESE, "PT"|) {
+            names.add(Text($name)::size(12)::weight(600)::color(if language == $which : WHITE else MUTED)::pad(8, 4)::radius(6)::fill(Alpha(ROSE, if language == $which : 110 else 0))::animate(150));
+        }
+        names.pad(3)::radius(9)::border(white(38), 1)::on_tap(::Site.change_language, self)::tip(Say("Mudar para português"))
+    }
+}

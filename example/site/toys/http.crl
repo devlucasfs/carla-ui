@@ -33,10 +33,10 @@ extend Site {
         @destruct(self); @destruct(&http);
         switch which {
             case PROTOCOLS: http_frame("Choose how to ask", Row(Segmented(&over, "HTTP/3", "HTTP/2", "HTTP/1.1")))
-            case API: http_frame("Send another name, or none", TextField(&user, "no name")::on_change(::Site.asked_again, self)::max_width(320))
+            case API: http_frame("Send another name, or none", TextField(&user, Say("no name"))::on_change(::Site.asked_again, self)::max_width(320))
             case GUARD: http_frame("Send the key", Switch("x-key: carla", &has_key))
-            case CHAT: http_frame("Say something", Row(TextField(&line, "hi")::on_submit(::Site.say, self)::flex(1), send_button("Send", !line.is_empty())::on_tap(::Site.say, self))::gap(10)::max_width(460))
-            default: http_frame("Listen to it", Row(send_button(if came < LAST_EVENT : "Listening..." else "Connect", came == LAST_EVENT)::on_tap(::Site.connect, self)))
+            case CHAT: http_frame("Say something", Row(TextField(&line, Say("hi"))::on_submit(::Site.say, self)::flex(1), send_button(Say("Send"), !line.is_empty())::on_tap(::Site.say, self))::gap(10)::max_width(460))
+            default: http_frame("Listen to it", Row(send_button(if came < LAST_EVENT : Say("Listening...") else Say("Connect"), came == LAST_EVENT)::on_tap(::Site.connect, self)))
         }
     }
 }

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Shows the page in this computer: ./serve.py [port] [folder]. The addresses of the docs, /docs/..., are the same page, as in Vercel."""
+"""Shows the page in this computer: ./serve.py [port] [folder]. An address without a dot, as /docs/carla, is the same page, as in Vercel."""
 import http.server, os, sys
 from functools import partial
 
 class Page(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         clean = path.split("?")[0].split("#")[0]
-        return super().translate_path("/index.html" if clean == "/docs" or clean.startswith("/docs/") else path)
+        return super().translate_path("/index.html" if "." not in clean else path)
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache"); super().end_headers()
     def log_message(self, *_): pass

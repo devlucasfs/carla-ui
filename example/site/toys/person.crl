@@ -19,12 +19,12 @@ extend Site {
         @destruct(self); @destruct(&toys);
         let age := Box(Textf("%", 14 + birthdays)::font(CODE_FONT)::size(30)::bold()::color(.white))::enter(.zoom, 220)::key(birthdays + 1);
         let memory := Row(
-            memory_cell("int", age, "bytes 0 to 7")::flex(1),
-            memory_cell("c_strz", mono("\"Lucas\"", 30, 0xFFF6BFD9)::bold(), "bytes 8 to 15")::flex(1),
+            memory_cell("int", age, Say("bytes 0 to 7"))::flex(1),
+            memory_cell("c_strz", mono("\"Lucas\"", 30, 0xFFF6BFD9)::bold(), Say("bytes 8 to 15"))::flex(1),
         )::gap(4)::wide();
         let buttons := Wrap(
             Row(Icon(.cake)::color(.white)::width(20)::height(20), mono("birthday()", 14, WHITE)::bold())::gap(8)::pad(18, 11)::radius(10)::gradient(GRAPE, ROSE, false)::on_tap(::Site.birthday, self),
-            Text(if birthdays == MOST : "Old enough. Again?" else "Start again")::color(MUTED)::pad(12, 10)::radius(8)::on_tap(::Site.be_born, self),
+            Text(if birthdays == MOST : Say("Old enough. Again?") else Say("Start again"))::color(MUTED)::pad(12, 10)::radius(8)::on_tap(::Site.be_born, self),
         )::gap(10)::cross(.center);
         toy_frame("A Person is 16 bytes, and nothing else.", "Add a birthday", ROSE, Column(memory, buttons)::gap(16)::cross(.stretch))
     }

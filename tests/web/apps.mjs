@@ -14,6 +14,11 @@ const picture = async p => PICTURES && t.picture(`${PICTURES}/${name}-${p}.png`)
 
 const apps = {
     async Counter() { await press("+1"); await press("+1"); check("counts", await has("2")); await press("Reset"); check("starts again", await has("0")); },
+    async Calculator() {
+        await t.size(340, 500);
+        for (const key of ["1", "2", "8", "×", "2", ".", "5", "="]) await press(key, false); check("with the mouse", await has("320") && await has("128 × 2.5 ="));
+        for (const key of ["Escape", "7", "/", "0", "Enter"]) await t.key(key); check("with the keyboard, and no division by zero", await has("Can't divide by zero")); await picture("error");
+    },
     async Tasks() {
         await t.size(390, 780, true);
         for (const words of ["Buy bread", "olá, você & <b>"]) { await press("What needs to be done?"); await t.write(words); await t.key("Enter"); }

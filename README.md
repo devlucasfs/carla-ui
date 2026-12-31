@@ -2,6 +2,8 @@
 
 Apps for Linux, Windows, the web and Android in Carla, in the style of Flutter: you say how the window is for the values of now, and the library changes only what is different. On the desktop Qt 6 draws it; in the web, and in Android, it is HTML, CSS and JavaScript, with no Qt.
 
+**[See it running: carla-lang.vercel.app](https://carla-lang.vercel.app)**, the site of Carla, is made with it · [To use it](#to-use-it) · [Examples](#examples) · [The site](#a-big-one-the-site-of-carla) · [Widgets](#the-widgets) · [The web](#in-the-web) · [Android](#in-android) · [Windows](#in-windows)
+
 ![All the widgets, light and dark](pictures/gallery.png)
 
 ![Charts, icons, Markdown and two sides](pictures/more.png)
@@ -48,16 +50,47 @@ It needs Qt 6 (`qt6-base` in Arch, `libqt6widgets6` and `libqt6network6` in Debi
 
 Without `pkg`: copy `include.h.crl` as `libs/carla-ui.h.crl`, and from `lib-binaries` the `.so` as `libs/libcarla-ui.so` and `carla-ui-web.js` as `libs/carla-ui.js`.
 
-To see the examples: `./lib/build.sh`, that builds the bridge with a C++ compiler, and then
+## Examples
+
+`./lib/build.sh` builds the bridge, with a C++ compiler. Then, for any of them:
 
 ```sh
-carla build && ./target/x86_64-linux/native-bin/bin                          # a list of tasks
-carla build -m example/gallery.crl && ./target/x86_64-linux/native-bin/bin   # all the widgets
-carla build -m example/studio.crl && ./target/x86_64-linux/native-bin/bin    # modals, notices, a table and windows
-carla build -m example/fonts.crl && ./target/x86_64-linux/native-bin/bin     # the fonts and the icons of Google
-./example/site/build.sh && python3 -m http.server -d target/site 8090      # the page of Carla, for the web
-carla build -m example/chess/main.crl && ./target/x86_64-linux/native-bin/bin   # chess, for two or against the computer
-carla build -m example/browser/main.crl && ./target/x86_64-linux/native-bin/bin   # a web browser
+carla build -m example/calculator.crl && ./target/x86_64-linux/native-bin/bin
+```
+
+| Example | What it is |
+| --- | --- |
+| [`main.crl`](example/main.crl) | A list of tasks. It is the one of `carla build` without `-m` |
+| [`counter.crl`](example/counter.crl) | The smallest one |
+| [`calculator.crl`](example/calculator.crl) | A calculator, with the mouse or the keyboard |
+| [`gallery.crl`](example/gallery.crl) | All the widgets |
+| [`studio.crl`](example/studio.crl) | Modals, notices, a table and windows |
+| [`fonts.crl`](example/fonts.crl) | The fonts and the icons of Google |
+| [`chess/main.crl`](example/chess/main.crl) | Chess, for two or against the computer |
+| [`browser/main.crl`](example/browser/main.crl) | A web browser |
+| [`site/`](example/site) | The site of Carla, for the web |
+
+### A calculator
+
+![The calculator](pictures/calculator.png)
+
+It is one file of 246 lines. Each key is a `Button` with a `value`, so all of them call the same function; a `shortcut` for each one makes the keyboard work too. The keys share the window with `Expanded`, and follow its size.
+
+### A big one: the site of Carla
+
+![The start of the site, and the apps that run in it](pictures/site.png)
+
+[carla-lang.vercel.app](https://carla-lang.vercel.app) is in [`example/site`](example/site): some 3 800 lines of Carla, with no framework of JavaScript and no page of HTML written by hand. It is the example to read for how a big app is put together:
+
+- **Each part in its file**: the sections, the texts, what can be touched, and the events. `main.crl` starts with a map of them.
+- **Code to play with**: a slider or a switch changes the code that is shown, and what it prints.
+- **Apps inside of the page**: the chess, the calculator and the studio of this folder, in windows that move and change their size.
+- **The docs of Carla**, with a search. Each page has its address, as `/docs/carla/types`, with `GoTo` and `OnGo`, and is made of widgets from its Markdown.
+- **English and Portuguese**, with [`Translations`](#in-other-languages). The choice is remembered.
+- **For a phone too**, and with its fonts inside.
+
+```sh
+./example/site/build.sh && ./example/site/serve.py      # http://localhost:8090
 ```
 
 ## In Windows
@@ -116,6 +149,7 @@ It is the app of the web in the WebView of the system, with a page of Java aroun
 | For all of them | `width` `height` `wide` `tall` `min_width` `max_width` `min_height` `max_height` `aspect` `pad` `flex` `place` `key` `tip` `disabled` `fill` `gradient` `glow` `radius` `border` `shadow` `animate` `enter` `snug` `picks` `sets` `hide` `focus` |
 | Of a text | `font` `style` `size` `bold` `italic` `underline` `strike` `mono` `one_line` `side` `selectable` `color` `ink` `leading` |
 | Windows | `RunApp` `OpenWindow` `ThisWindow` `TitleBar` `shortcut` `Message` `Ask` `PickFile` `PickSave` `Clipboard` `FocusOn` `OpenOut` `DataFolder` |
+| Languages | `Translations` `Say` |
 | Places | `Here` `GoTo` `GoInstead` `GoBack` `OnGo` |
 | Time and threads | `Every` `After` `Refresh` `BuildTime` |
 | Colors | `Theme(.teal, .dark)`, and `.primary` `.surface` `.raised` `.ink` `.faint`, or `Primary()` as a number |
@@ -190,6 +224,26 @@ python3 local-packages/carla-ui/fonts/get.py --page target/wasm64-web/native-bin
 ```
 
 `windows/pack.sh` and `android/build.sh` take the folder `fonts` by themselves. In Android, without it, the app needs `--internet`. `FontsFrom("")` never asks the internet, and `FontsFrom("https://...")` asks another site that gives the same as `fonts.googleapis.com`. The icons are under the Apache License 2.0; each font has its own license, that almost always is the OFL.
+
+## In other languages
+
+The texts stay in the code, and a file says what they are in another language: a line that starts with `= ` is the line before it.
+
+```
+Save
+= Salvar
+% files
+= % arquivos
+```
+
+```carla
+Translations(@embed("./pt.txt"));       -- "" goes back to the ones of the code
+
+Button(Say("Save"), ::App.save, self)
+Textf(Say("% files"), count)
+```
+
+It can change at any time, and the windows are made again. A text that isn't in the file stays as it is. `Close`, `Cancel`, and the two texts of the `Palette` are of the library, and can be in the file too.
 
 ## Over the rest of the window
 

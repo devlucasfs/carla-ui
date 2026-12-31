@@ -18,12 +18,16 @@ our const TITLE_FONT := "Josefin Sans";
 our const CODE_FONT  := "JetBrains Mono";
 our const HOME_TITLE := "Carla, a systems language that hides nothing from you";
 our const GITHUB     := "https://github.com/devlucasfs/carla";
+our const SITE_CODE  := "https://github.com/devlucasfs/carla-ui/tree/main/example/site";
 
 -- The `key` of each section, for `Reveal`. The first ones are in the order of the Palette of header.crl
 @for |name, number| in (
     |AT_TOP, 100|, |AT_PLAY, 101|, |AT_LANGUAGE, 102|, |AT_FRAMEWORKS, 103|, |AT_BENCHMARKS, 104|, |AT_TARGETS, 105|, |AT_TOOLS, 106|, |AT_COMMUNITY, 107|,
     |AT_HTTP, 201|, |AT_RUNA, 202|, |AT_EVA, 203|, |AT_SAKE, 204|, |AT_END, 205|
 ) { our const $name := $number; }
+
+our const ENGLISH    := 0;
+our const PORTUGUESE := 1;
 
 -- An example that runs: its window, or nil, and the page that it is
 using Running = |Window* `id:"window"`, Web `id:"web"`|;
@@ -47,7 +51,8 @@ using Site = |
     bool   `id:"searching"`,
     Field  `id:"search"`,
     Reader `id:"reader"`,               -- of the docs
-    int    `id:"wanted"`                -- the section to go to, when somebody comes from the docs
+    int    `id:"wanted"`,               -- the section to go to, when somebody comes from the docs
+    int    `id:"language"`              -- ENGLISH or PORTUGUESE
 |;
 
 extend Site {
@@ -60,7 +65,7 @@ extend Site {
         let open_example := alloc(PROJECTS * @sizeof(int) as ulong) as int*;
         let running := alloc(APPS * @sizeof(Running) as ulong) as Running*;
         for let i : 0..APPS { running[i] = Running { nil as Window*, Web.init() }; }
-        return painted, open_example, running, first_toys(), first_morgana(), first_runa(), first_eva(), first_sake(), first_http(), Player { 0, false, 0 }, 21, clock.now(), false, 0, 0, 3, false, false, false, false, Field.init(), Reader.init(), AT_TOP;
+        return painted, open_example, running, first_toys(), first_morgana(), first_runa(), first_eva(), first_sake(), first_http(), Player { 0, false, 0 }, 21, clock.now(), false, 0, 0, 3, false, false, false, false, Field.init(), Reader.init(), AT_TOP, ENGLISH;
     }
 }
 

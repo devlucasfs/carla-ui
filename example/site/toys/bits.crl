@@ -49,9 +49,9 @@ extend Site {
             let i := PINS - 1 - k; let on := has_bit(outputs, i) && has_bit(pins_on, i);
             lights.add(Column(led(on, side), Textf("%", 8 + i)::font(CODE_FONT)::size(12)::color(MUTED))::gap(4)::cross(.center)::width(side));
         }
-        let all := Text(if outputs == 63 && pins_on == 63 : "Only the 13" else "Turn all of them on")::color(ROSE)::weight(600)::pad(12, 9)::radius(8)::on_tap(::Site.light_all, self);
+        let all := Text(if outputs == 63 && pins_on == 63 : Say("Only the 13") else Say("Turn all of them on"))::color(ROSE)::weight(600)::pad(12, 9)::radius(8)::on_tap(::Site.light_all, self);
         toy_frame("A light needs both: a pin that is an output, and that is on.", "Touch the bits", ROSE, Column(
-            Row(mono("pin", 14, MUTED)::width(if is_wide() : 70 else 54), lights)::gap(6),
+            Row(mono(Say("pin"), 14, MUTED)::width(if is_wide() : 70 else 54), lights)::gap(6),
             self.*.register("DDRB", outputs, 0), self.*.register("PORTB", pins_on, 8), Row(all),
         )::gap(12))
     }

@@ -23,9 +23,9 @@ extend Site {
         @destruct(self); @destruct(&player);
         let now := self.*.step_now(which); let last := steps_of(&morgana, which) - 1; let runs := playing && example == which;
         Row(
-            Row(Icon(if runs : IconName.pause else IconName.play)::color(.white)::width(18)::height(18), Text(if runs : "Pause" else if now == last : "Play again" else "Play")::weight(600)::color(.white))
+            Row(Icon(if runs : IconName.pause else IconName.play)::color(.white)::width(18)::height(18), Text(if runs : Say("Pause") else if now == last : Say("Play again") else Say("Play"))::weight(600)::color(.white))
                 ::gap(7)::pad(16, 9)::radius(9)::gradient(GRAPE, ROSE, false)::on_tap(::Site.play_steps, self)::value(which),
-            Text("Step")::weight(600)::color(if now == last : MUTED else ROSE)::pad(14, 9)::radius(9)::border(Alpha(ROSE, if now == last : 60 else 170), 1)::on_tap(::Site.one_step, self)::value(which),
+            Text(Say("Step"))::weight(600)::color(if now == last : MUTED else ROSE)::pad(14, 9)::radius(9)::border(Alpha(ROSE, if now == last : 60 else 170), 1)::on_tap(::Site.one_step, self)::value(which),
             Expanded(Progress(if last > 0 : now * 100 / last else 100)::height(5)),
         )::gap(10)::wide()
     }

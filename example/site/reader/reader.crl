@@ -28,7 +28,7 @@ extend Site {
             if open_entry < 0 { open_entry = 0; }
         }
         if main_window == nil : return;
-        if open_entry < 0 { main_window.title(HOME_TITLE); return; }
+        if open_entry < 0 { main_window.title(Say(HOME_TITLE)); return; }
         let entry := entries + open_entry; let book := book_of(entry->0.*); @destruct(&book);
         let name := text_buf.init(64 as ulong); defer name.deinit(); name.push(entry->1.*); name.push(" - "); name.push(book_name); name.push(" docs");
         main_window.title(name.as_cstr());
@@ -64,7 +64,7 @@ extend Site {
                 if count == MOST_FOUND : break;
                 if self.*.found(i) != 2 - turn : continue;
                 let entry := entries + i; let book := book_of(entry->0.*); @destruct(&book); count++;
-                list.add(Column(Text(entry->1.*)::weight(600)::color(.white), Text(book_name)::size(12)::color(book_color))::gap(2)::pad(12, 8)::radius(8)::wide()::on_tap(::Site.open_from_list, self)::value(i)::key(i + 1));
+                list.add(Column(Text(entry->1.*)::weight(600)::color(.white), Text(Say(book_name))::size(12)::color(book_color))::gap(2)::pad(12, 8)::radius(8)::wide()::on_tap(::Site.open_from_list, self)::value(i)::key(i + 1));
             }
         }
         if count == 0 { list.add(about("No page has these words.", 14)::pad(12, 8)); }
@@ -91,12 +91,12 @@ extend Site {
         let open := entries + open_entry; let names := Wrap()::gap(6);
         for let b : 0..BOOKS {
             let book := book_of(b); @destruct(&book); let here := open->0.* == b;
-            names.add(Text(if b == STDLIB_BOOK : "Library" else book_name)::size(13)::weight(600)::color(if here : book_color else MUTED)::pad(11, 6)::radius(8)
+            names.add(Text(if b == STDLIB_BOOK : Say("Library") else book_name)::size(13)::weight(600)::color(if here : book_color else MUTED)::pad(11, 6)::radius(8)
                 ::border(if here : book_color else white(30), 1)::fill(Alpha(book_color, if here : 34 else 0))::on_tap(::Site.open_book, self)::value(b));
         }
         let looking := !doc_search.is_empty();
         Column(
-            Column(names, TextField(&doc_search, SEARCH_HINT)::on_submit(::Site.open_first_found, self)::wide())::gap(14)::cross(.stretch)::pad(16, 18, 16, 12),
+            Column(names, TextField(&doc_search, Say(SEARCH_HINT))::on_submit(::Site.open_first_found, self)::wide())::gap(14)::cross(.stretch)::pad(16, 18, 16, 12),
             Expanded(Scroll(Box(if looking : self.*.found_pages() else self.*.page_list())::pad(10, 2, 10, 24)::wide())::key(AT_SCROLL + 900 + open->0.* + if looking : 10 else 0)),
         )::cross(.stretch)::tall()::wide()
     }
@@ -112,7 +112,7 @@ extend Site {
         if entry->0.* != open->0.* : return nothing;
         let book := book_of(entry->0.*); @destruct(&book);
         Column(
-            Text(if next : "Next" else "Before")::size(12)::color(MUTED)::side(if next : Align.end else Align.start),
+            Text(if next : Say("Next") else Say("Before"))::size(12)::color(MUTED)::side(if next : Align.end else Align.start),
             Text(entry->1.*)::weight(600)::color(book_color)::side(if next : Align.end else Align.start),
         )::gap(3)::cross(.stretch)::pad(18, 13)::radius(11)::border(white(34), 1)::on_tap(::Site.open_page, self)::value(which)
     }
@@ -131,7 +131,7 @@ extend Site {
             i = next_line(book_text, i);
         }
         if count == 0 : return Box(nil as Widget*)::width(200);
-        Column(Text("In this page")::size(12)::weight(600)::color(book_color)::pad(10, 0, 0, 6), list)::cross(.stretch)::width(200)::pad(0, 60, 0, 0)
+        Column(Text(Say("In this page"))::size(12)::weight(600)::color(book_color)::pad(10, 0, 0, 6), list)::cross(.stretch)::width(200)::pad(0, 60, 0, 0)
     }
     void reveal_title = fn(self, int key) { Reveal(key); }
 
@@ -141,8 +141,9 @@ extend Site {
         let w := WindowWidth(); let wide := w >= 1000; let side := if w >= 1000 : 48 else if w >= 640 : 36 else 20;
 
         let page := Column(
-            Text(book_name)::size(14)::weight(600)::color(book_color),
-            title(entry_title, if wide : 46 else 36),
+            Text(Say(book_name))::size(14)::weight(600)::color(book_color),
+            Text(entry_title)::font(TITLE_FONT)::size(if wide : 46 else 36)::bold()::color(.white)::leading(120),
+            if language == ENGLISH : nil as Widget* else about("The docs are only in English for now.", 14),
             Gap(16),
             page_of(book_text, entry_from, entry_to, book_color, self),
             Gap(34),

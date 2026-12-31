@@ -10,7 +10,8 @@
 --     play/            what only runs in a window: the wall. The chess and the studio are of ../
 --     toys/            what somebody can change over a code
 --     live.crl, live/  what each code becomes with that, and what it prints
---     data/            the texts and the numbers
+--     data/            the texts and the numbers. pt.txt is the page in Portuguese
+--     language.crl     changes the language, and remembers it
 --     reader/          the docs, in /docs/<book>/<page>: finds the pages, and makes widgets of their markdown
 --     docs/            the texts of the docs. They are of another repository: see docs/get.sh
 --     examples/        the code that is shown, as real files
@@ -20,6 +21,7 @@
 ..@import("./parts.crl");
 ..@import("./events.crl");
 ..@import("./live.crl");
+..@import("./language.crl");
 ..@import("./header.crl");
 ..@import("./reader/reader.crl");
 ..@import("./sections/hero.crl");
@@ -46,7 +48,7 @@ extend Site {
             self.*.project_section(EVA, AT_EVA, none),
             self.*.project_section(SAKE, AT_SAKE, none),
             community(),
-            section(AT_END, 0, .center, about("Carla 26.8 patch 1 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.", 14)),
+            section(AT_END, 0, .center, Column(about("Carla 26.8 patch 1 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.", 14), out_link("The code of this page", SITE_CODE, MUTED))::gap(6)::cross(.start)),
         )::cross(.stretch)
     }
 
@@ -67,11 +69,11 @@ extend Site {
 @_start
 int main = fn() {
     let site := Site.init(); let own := &site;
-    own.*.repaint_all();
+    own.*.repaint_all(); own.*.last_language();
     Theme(ROSE, .dark); AppFont(.poppins); Icons(.rounded); WindowsLike(.macos);
 
     OnGo(::Site.route, own); own.*.route();
-    let window := OpenWindow(HOME_TITLE, 1280, 800, ::Site.build, own);
+    let window := OpenWindow(Say(HOME_TITLE), 1280, 800, ::Site.build, own);
     let reader := own.*.reader_of(); reader->5.* = window; own.*.route();
     window.shortcut("Ctrl+K", ::Site.toggle_search, own);
     RunWindows();

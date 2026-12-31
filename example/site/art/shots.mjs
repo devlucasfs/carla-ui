@@ -5,6 +5,7 @@ const steps = {
         const pawn = JSON.parse(await run(`JSON.stringify([...document.querySelectorAll(".ui")].filter(e => /^\u2659/.test(e.textContent) && !e.children.length).map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }).sort((a, b) => a[0] - b[0]))`));
         const step = pawn[1][0] - pawn[0][0]; await tap(...pawn[4]); await tap(pawn[4][0], pawn[4][1] - 2 * step); await wait(1800);
     },
+    async calculator({ key }) { for (const one of "128*2.5") await key(one); await key("Enter"); await key("*"); },
     async studio({ run }) { await run(`document.querySelector(".ui-toggle").click()`); },       // dark
     async studio_phone(t) { await steps.studio(t); },
 };

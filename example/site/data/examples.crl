@@ -264,8 +264,8 @@ Example example_of = fn(int i) {
 -- What runs in a window of the page: apps/<app>.html, that build.sh makes, and its window
 using App = |c_strz `id:"app"`, c_strz `id:"app_title"`, int `id:"app_width"`, int `id:"app_height"`|;
 our const UI_APPS := 5;             -- the first ones are the examples of carla-ui, and then the ones of `game_of`
-our const GAMES   := 3;
-our const APPS    := 8;
+our const GAMES   := 4;
+our const APPS    := 9;
 
 App app_of = fn(int i) {
     switch i {
@@ -275,7 +275,8 @@ App app_of = fn(int i) {
         case 3:  App { "a_table", "A million planets", 560, 360 }
         case 4:  App { "charts", "Sales", 620, 320 }
         case 5:  App { "chess", "Chess", 880, 612 }
-        case 6:  App { "wall", "Ten thousand widgets", 740, 620 }
+        case 6:  App { "calculator", "Calculator", 340, 500 }
+        case 7:  App { "wall", "Ten thousand widgets", 740, 620 }
         default: App { "studio", "Studio", 1080, 680 }
     }
 }
@@ -289,9 +290,14 @@ Game game_of = fn(int i) {
         case 0: Game {
             "Beat it at chess",
             "The rules, and the computer that thinks, are 340 lines of Carla. They run here, in your browser.",
-            "Play",
+            "Play chess",
         }
         case 1: Game {
+            "Do the math",
+            "A calculator with 246 lines, for the mouse and the keyboard. The same file is an app for Linux, Windows and Android.",
+            "Calculate",
+        }
+        case 2: Game {
             "Ten thousand widgets",
             "Each square is a widget, and all of them change in each frame. See how long that takes in your own machine.",
             "Stress it",

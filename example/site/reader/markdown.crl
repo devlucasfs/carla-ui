@@ -185,7 +185,7 @@ extend Site {
         let code := text_buf.init(1024 as ulong); defer code.deinit(); push_range(&code, book_text, from, fence_end(book_text, from) - 1);
         let whole := text_buf.init(1024 as ulong); defer whole.deinit(); write_program(code.as_cstr(), false, &whole);
         SetClipboard(whole.as_cstr());
-        Notify(.success, "Copied", "");
+        Notify(.success, Say("Copied"), "");
     }
 }
 

@@ -10,6 +10,7 @@ make_it . -m example/gallery.crl
 make_it . -m example/counter.crl
 make_it . -m example/studio.crl
 make_it . -m example/fonts.crl
+make_it . -m example/calculator.crl
 make_it . -m tests/fonts/main.crl
 python3 tests/fonts.py "$bin"
 make_it . -m example/chess/main.crl

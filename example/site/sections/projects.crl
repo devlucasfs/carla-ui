@@ -27,7 +27,7 @@ Widget* project_intro = fn(int which) {
     let look := look_of(which); @destruct(&look);
     let wide := is_wide();
 
-    let big_name := Text(name)::font(TITLE_FONT)::size(if wide : 70 else if has_cover : 52 else 40)::bold()::leading(115);
+    let big_name := Text(Say(name))::font(TITLE_FONT)::size(if wide : 70 else if has_cover : 52 else 40)::bold()::leading(115);
     big_name = if color == accent : big_name.color(color) else big_name.ink(color, accent);
 
     let links := Wrap()::gap(10)::cross(.center);
@@ -66,7 +66,7 @@ Widget* advantages_of = fn(int which, int accent) {
 
 -- One of the names in the left of the code; in a phone they are over it
 Widget* example_name = fn(c_strz text, int accent, bool chosen) {
-    let label := Text(text)::font(TITLE_FONT)::weight(600);
+    let label := Text(Say(text))::font(TITLE_FONT)::weight(600);
     if !is_wide() {
         return label.size(16)::color(if chosen : accent else MUTED)
             ::pad(16, 9)::radius(10)::fill(Alpha(accent, if chosen : 46 else 0))::border(if chosen : accent else white(36), 1);
@@ -126,7 +126,7 @@ Widget* norn_card = fn() {
     let text := Column(
         tag("Precompiler, ships with Carla", ink), Gap(14),
         title("Norn", 44)::color(.black), Gap(8),
-        Text("The precompiler. It joins the files of your project and expands the macros before the compiler sees them, so @for can write the same method for ten types and you write it once.")
+        Text(Say("The precompiler. It joins the files of your project and expands the macros before the compiler sees them, so @for can write the same method for ten types and you write it once."))
             ::size(16)::leading(150)::color(ink),
         Gap(10),
         Text("github.com/devlucasfs/norn")::font(CODE_FONT)::size(13)::color(0x8A000000),

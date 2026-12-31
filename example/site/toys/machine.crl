@@ -11,7 +11,7 @@ extend Site {
     Widget* machine_toy = fn(self) {
         @destruct(self); @destruct(&toys);
         let all := Wrap()::gap(10);
-        @for |which, name, icon| in (|ON_LINUX, "Linux", .terminal|, |ON_MAC, "macOS", .laptop_mac|, |ON_BOARD, "A board, with no system", .memory|, |ON_WINDOWS, "Windows", .desktop_windows|) {
+        @for |which, name, icon| in (|ON_LINUX, "Linux", .terminal|, |ON_MAC, "macOS", .laptop_mac|, |ON_BOARD, Say("A board, with no system"), .memory|, |ON_WINDOWS, "Windows", .desktop_windows|) {
             all.add(toy_choice(
                 Row(Icon($icon)::color(if machine == $which : ROSE else MUTED)::width(20)::height(20), Text($name)::weight(600)::color(if machine == $which : WHITE else MUTED))::gap(9),
                 machine == $which, ROSE)::picks(&machine, $which)::on_change(::Site.machine_changed, self));

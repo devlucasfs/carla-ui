@@ -43,7 +43,7 @@ extend Site {
             if !there { stack.add(Box(nil as Widget*)::height(38)::radius(8)::border(white(14), 1)::key(i + 1)); continue; }
             let line := Row(
                 Textf("factorial(%)", n)::font(CODE_FONT)::size(14)::bold()::color(.white), Spacer(),
-                if done : Textf("gives %", factorial_of(n))::font(CODE_FONT)::size(14)::bold()::color(0xFFFFB86C) else mono(if i == calls - 1 && returned == 0 : "runs" else "waits", 13, MUTED),
+                if done : Textf(Say("gives %"), factorial_of(n))::font(CODE_FONT)::size(14)::bold()::color(0xFFFFB86C) else mono(if i == calls - 1 && returned == 0 : Say("runs") else Say("waits"), 13, MUTED),
             );
             stack.add(Row(Box(nil as Widget*)::height(1)::width(i * if is_wide() : 26 else 10), Expanded(line.pad(14, 9)::radius(8)::fill(Alpha(ROSE, if done : 70 else 26))::border(if done : ROSE else white(40), 1)::animate(200)))::key(i + 1));
         }
@@ -58,7 +58,7 @@ extend Site {
         let now := self.*.step_now(LOOP); let added := Wrap()::gap(5);
         for let i : 1..limit + 1 { added.add(Box(Textf("%", i)::font(CODE_FONT)::size(13)::color(if i <= now : WHITE else MUTED))::place(.center)::width(34)::height(30)::radius(7)::fill(Alpha(ROSE, if i <= now : 90 else 0))::border(if i == now : WHITE else white(36), 1)::animate(150)); }
         toy_frame("Two slots change, and nothing else.", "Press play", ROSE, Column(
-            Row(Textf("up to %", limit)::font(CODE_FONT)::size(15)::bold()::color(.white)::width(100), Expanded(Slider(&limit, 1, 20)::on_change(::Site.loop_changed, self)))::gap(12)::wide(),
+            Row(Textf(Say("up to %"), limit)::font(CODE_FONT)::size(15)::bold()::color(.white)::width(100), Expanded(Slider(&limit, 1, 20)::on_change(::Site.loop_changed, self)))::gap(12)::wide(),
             Row(slot("i", slot_number(now + 1, true), false), slot("total", slot_number(now * .(now + 1) / 2, true), now > 0))::gap(10), added,
             self.*.player_bar(LOOP),
         )::gap(16)::cross(.stretch))
@@ -72,7 +72,7 @@ extend Site {
             slot("p", mono(if now >= 2 : "&counter" else "?", 18, if now >= 2 : 0xFFE05CFF else MUTED)::bold()::height(35), now == 2), slot("v", slot_number(first, now >= 3), now == 3), slot("v2", slot_number(first + 1, now >= 4), now == 4),
         )::gap(10)::cross(.center);
         toy_frame("`increment` gets where the number is, and not the number.", "Press play", ROSE, Column(
-            Row(mono("it starts with", 14, MUTED), Number(&first, 0, 200)::on_change(::Site.pointer_changed, self))::gap(12), memory, self.*.player_bar(POINTER),
+            Row(mono(Say("it starts with"), 14, MUTED), Number(&first, 0, 200)::on_change(::Site.pointer_changed, self))::gap(12), memory, self.*.player_bar(POINTER),
         )::gap(16)::cross(.stretch))
     }
 

@@ -22,14 +22,14 @@ extend Site {
         let ready := has_ld && has_tool;
         toy_frame("They are checked before anything runs.", "Install and remove them", WINE, Column(
             Switch("ld", &has_ld), Switch("a-tool-that-is-missing", &has_tool),
-            Row(Icon(if ready : IconName.success else IconName.error)::color(if ready : 0xFF7CC68A else 0xFFFF7043)::width(20)::height(20), Expanded(Text(if ready : "All of them are here: the runner starts." else "The build stops, with the message of the rule.")::color(MUTED)))::gap(10)::wide(),
+            Row(Icon(if ready : IconName.success else IconName.error)::color(if ready : 0xFF7CC68A else 0xFFFF7043)::width(20)::height(20), Expanded(Text(if ready : Say("All of them are here: the runner starts.") else Say("The build stops, with the message of the rule."))::color(MUTED)))::gap(10)::wide(),
         )::gap(14)::cross(.stretch))
     }
 
     Widget* override_toy = fn(self) {
         @destruct(self); @destruct(&sake);
         toy_frame("The rest of the build is still the one of Basic.", "Change this step", WINE, Wrap(
-            Segmented(&level, "Small", "Fast", "To debug")::on_change(::Site.override_changed, self), Switch("Make the .hex too", &makes_hex)::on_change(::Site.override_changed, self),
+            Segmented(&level, Say("Small"), Say("Fast"), Say("To debug"))::on_change(::Site.override_changed, self), Switch(Say("Make the .hex too"), &makes_hex)::on_change(::Site.override_changed, self),
         )::gap(18)::cross(.center))
     }
 }

@@ -7,14 +7,14 @@ const INVITE := "https://discord.gg/Vwm9EWJpqV";
 
 Widget* community = fn() {
     let join := Row(
-        Text("Join the server")::size(15)::weight(600)::color(BLURPLE),
+        Text(Say("Join the server"))::size(15)::weight(600)::color(BLURPLE),
         Icon(.arrow_outward)::color(BLURPLE)::width(18)::height(18),
     )::gap(8)::pad(22, 12)::fill(.white)::radius(10)::on_tap(::open_url, INVITE);
 
     let text := Column(
         tag("Community", WHITE), Gap(14),
         title("Join our Discord", 44), Gap(8),
-        Text("This is where I share what's new in the language: project status, updates on related projects, the open-source community and more. Come follow the ecosystem, ask questions and help shape it.")
+        Text(Say("This is where I share what's new in the language: project status, updates on related projects, the open-source community and more. Come follow the ecosystem, ask questions and help shape it."))
             ::size(16)::leading(150)::color(.white),
         Gap(20),
         join, Gap(12),

@@ -103,6 +103,7 @@ DocsLink docs_of = fn(int project, int i) {
         case 12: DocsLink { "Read the docs", "sake" }
         case 15: DocsLink { "Read the guide", "https://github.com/devlucasfs/carla-ui#readme" }
         case 16: DocsLink { "All the examples", "https://github.com/devlucasfs/carla-ui/tree/main/example" }
+        case 17: DocsLink { "The code of this page", "https://github.com/devlucasfs/carla-ui/tree/main/example/site" }
         case 18: DocsLink { "See its functions", "https://github.com/devlucasfs/carla-http/blob/main/include.h.crl" }
         case 19: DocsLink { "How it was measured", "https://github.com/devlucasfs/carla-http/tree/main/bench" }
         default: DocsLink { "", "" }

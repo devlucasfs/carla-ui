@@ -1,0 +1,246 @@
+-- A calculator, with the mouse or the keyboard. carla build -m example/calculator.crl
+..@import("./../include.h.crl");
+..@import("math");
+const io := @import("stdio");
+
+-- What a key is. From 0 to 9 it is the digit
+const POINT  := 10;
+const ADD    := 11;
+const SUB    := 12;
+const MUL    := 13;
+const DIV    := 14;
+const EQUALS := 15;
+const CLEAR  := 16;
+const ERASE  := 17;
+const NEGATE := 18;
+const PART   := 19;                             -- the %
+const NOTHING := -1;
+
+const DIGITS := 12;                             -- as many as can be typed, and as a result has
+const GAP    := 8;                              -- between the keys, and the lines of the display
+
+using Calculator = |
+    Field   `id:"entry"`,                       -- the number that is seen
+    Field   `id:"story"`,                       -- and the line over it: "12 + 3 ="
+    float64 `id:"total"`,                       -- what is before the operation
+    int     `id:"waiting"`,                     -- the operation that waits for its second number, or NOTHING
+    bool    `id:"fresh"`,                       -- the next digit starts another number
+    bool    `id:"given"`,                       -- there is a number after the operation
+    bool    `id:"failed"`
+|;
+
+-- A shortcut calls a function without a number, so each one has its own `who`
+using Shortcut = |
+    Calculator* `id:"calculator"`,
+    int         `id:"which"`
+|;
+extend Shortcut { void press = fn(self) { @destruct(self); calculator.*.press(which); } }
+
+c_strz sign_of = fn(int which) { switch which { case ADD: "+" case SUB: "−" case MUL: "×" case DIV: "÷" default: "" } }
+
+-- With 12 digits, so 0.1 + 0.2 is 0.3 and not 0.30000000000000004
+float64 rounded = fn(float64 x) {
+    if x.is_nan() || x.is_infinite() || x.abs() > 1e290 : return x;
+    if x.abs() < 1e-290 : return 0.0;
+    let tens := .(x.abs()::log10()::floor() as int) - DIGITS + 1;
+    let digits := if tens > 0 : x / math_powi(10.0, tens) else x * math_powi(10.0, -tens);
+    let text := io.sprintf("%e%", digits.round() as int, tens); defer text.deinit();
+    if var value, ok := text.as_cstr()::to_float(); false {}
+    value
+}
+
+extend Calculator {
+    Calculator init = fn() { return Field.init("0"), Field.init(), 0.0, NOTHING, true, false, false; }
+
+    float64 number = fn(self) { @destruct(self); if var value, ok := entry.text()::to_float(); false {} value }
+
+    void show = fn(self, float64 value) {
+        @destruct(self); let to := &entry;
+        let text := io.sprintf("%", value); defer text.deinit();
+        let size := text.size(); let whole := text.as_cstr()::ends_with(".0");
+        entry.clear();
+        to->0.*.write(text.data(), if whole : size - 2 else size);          -- 3 and not 3.0
+    }
+    void fail = fn(self, c_strz why) { @destruct(self); story.set(why); entry.set("Error"); failed = true; }
+    void clear = fn(self) { @destruct(self); entry.set("0"); story.clear(); total = 0.0; waiting = NOTHING; fresh = true; given = false; failed = false; }
+
+    -- The operation that waited, with the number that is seen. Without one, it is only that number
+    bool solve = fn(self) {
+        @destruct(self);
+        let other := self.*.number();
+        if waiting == DIV && other == 0.0 { self.*.fail("Can't divide by zero"); return false; }
+        let result := { float64 -> switch waiting { case ADD: total + other case SUB: total - other case MUL: total * other case DIV: total / other default: other } };
+        total = rounded(result);
+        if total.is_infinite() || total.is_nan() { self.*.fail("Too big"); return false; }
+        self.*.show(total);
+        true
+    }
+
+    void digit = fn(self, int which) {
+        @destruct(self); let to := &entry;
+        if fresh { if waiting == NOTHING { story.clear(); } entry.clear(); fresh = false; }
+        given = true;
+        let has_point := entry.text()::contains(".");
+        if which == POINT { if !has_point { to->0.*.push(if entry.is_empty() : "0." else "."); } return; }
+        if entry.size() >= DIGITS as ulong : return;
+        if entry.text()::equals("0") { entry.clear(); }
+        to->0.*.push(which);
+    }
+
+    void operation = fn(self, int which) {
+        @destruct(self);
+        -- two of them, one after the other: the last one is the one that counts
+        if .(given || waiting == NOTHING) && !self.*.solve() : return;
+        waiting = which; fresh = true; given = false;
+        let line := io.sprintf("% %", entry.text(), sign_of(which)); defer line.deinit();
+        story.set(line.as_cstr());
+    }
+
+    void equals = fn(self) {
+        @destruct(self);
+        if waiting == NOTHING : return;
+        let line := io.sprintf("% % =", story.text(), entry.text()); defer line.deinit();
+        if !self.*.solve() : return;
+        story.set(line.as_cstr()); waiting = NOTHING; fresh = true; given = false;
+    }
+
+    void erase = fn(self) {
+        @destruct(self); let to := &entry;
+        if fresh : return;                                      -- a result isn't erased digit by digit
+        let letters := to->0; letters->1.* -= 1;
+        if entry.is_empty() || entry.text()::equals("-") { entry.set("0"); }
+    }
+
+    void negate = fn(self) {
+        @destruct(self); let to := &entry;
+        if self.*.number() == 0.0 : return;
+        let old := entry.text()::copy(); defer old.deinit();
+        if old.as_cstr()::starts_with("-") { entry.set(.(old.as_cstr() as byte* + 1) as c_strz); }
+        else { entry.set("-"); to->0.*.push(old.as_cstr()); }
+        given = true;
+    }
+
+    -- 200 + 10 % is 200 + 20; with the others, 10 % is 0.1
+    void part = fn(self) {
+        @destruct(self);
+        let one := self.*.number() / 100.0;
+        self.*.show(rounded(if waiting == ADD || waiting == SUB : total * one else one));
+        fresh = true; given = true;
+    }
+
+    void press = fn(self, int which) {
+        @destruct(self);
+        if which == CLEAR || failed { self.*.clear(); if which > POINT : return; }
+        switch which {
+            case ADD, SUB, MUL, DIV: { self.*.operation(which); }
+            case EQUALS: { self.*.equals(); }
+            case ERASE:  { self.*.erase(); }
+            case NEGATE: { self.*.negate(); }
+            case PART:   { self.*.part(); }
+            default:     { self.*.digit(which); }
+        }
+    }
+
+    void listen = fn(self, Window* window, c_strz keys, int which) {
+        let one := alloc(@sizeof(Shortcut)) as Shortcut*;                   -- it lives as long as the window
+        one.* = Shortcut { self, which };
+        window.shortcut(keys, ::Shortcut.press, one);
+    }
+
+    -- ------------------------------------------------------------------------------- the keys
+
+    -- What all of them have. The ones below only choose the style
+    Widget* key = fn(self, c_strz text, int which) {
+        Button(text, ::Calculator.press, self)::value(which)::size(22)::tall()
+    }
+
+    Widget* number_key = fn(self, c_strz text, int which) { self.*.key(text, which)::outlined() }
+    Widget* edit_key   = fn(self, c_strz text, int which) { self.*.key(text, which)::flat() }
+    Widget* equals_key = fn(self) { self.*.key("=", EQUALS) }
+
+    -- It is filled while it waits for the second number
+    Widget* operation_key = fn(self, int which) {
+        @destruct(self);
+        let one := self.*.key(sign_of(which), which);
+        let is_waiting := waiting == which && !given;
+        if is_waiting : one else one.tonal()
+    }
+
+    -- ------------------------------------------------------------------------------- the window
+
+    -- The operation, and under it the number, that is smaller when it is long
+    Widget* display = fn(self) {
+        @destruct(self);
+        let size := if entry.size() > 11 : 30 else 48;
+        Column(
+            Text(story.text())::size(16)::color(.faint)::side(.end)::one_line()::height(24),
+            Text(entry.text())::size(size)::bold()::side(.end)::one_line()::height(64),
+        )::gap(GAP)::cross(.stretch)
+    }
+
+    -- Four keys with the same width
+    Widget* key_row = fn(self, Widget* a, Widget* b, Widget* c, Widget* d) {
+        Expanded(Row(Expanded(a), Expanded(b), Expanded(c), Expanded(d))::gap(GAP)::cross(.stretch))
+    }
+
+    Widget* keypad = fn(self) {
+        Expanded(Column(
+            self.*.key_row(
+                self.*.edit_key("C", CLEAR),
+                self.*.edit_key("±", NEGATE),
+                self.*.edit_key("%", PART),
+                self.*.operation_key(DIV),
+            ),
+            self.*.key_row(
+                self.*.number_key("7", 7),
+                self.*.number_key("8", 8),
+                self.*.number_key("9", 9),
+                self.*.operation_key(MUL),
+            ),
+            self.*.key_row(
+                self.*.number_key("4", 4),
+                self.*.number_key("5", 5),
+                self.*.number_key("6", 6),
+                self.*.operation_key(SUB),
+            ),
+            self.*.key_row(
+                self.*.number_key("1", 1),
+                self.*.number_key("2", 2),
+                self.*.number_key("3", 3),
+                self.*.operation_key(ADD),
+            ),
+            self.*.key_row(
+                self.*.edit_key("⌫", ERASE),
+                self.*.number_key("0", 0),
+                self.*.number_key(".", POINT),
+                self.*.equals_key(),
+            ),
+        )::gap(GAP)::cross(.stretch))
+    }
+
+    Widget* build = fn(self) {
+        Column(self.*.display(), self.*.keypad())::gap(GAP)::pad(16)::cross(.stretch)::tall()
+    }
+}
+
+@_start
+int main = fn() {
+    let calculator := Calculator.init();
+    Theme(.teal, .system);
+    let window := OpenWindow("Calculator", 340, 500, ::Calculator.build, &calculator);
+    window.min_size(280, 400);
+    @for | keys, which | in (
+        |"0", 0|, |"1", 1|, |"2", 2|,
+        |"3", 3|, |"4", 4|, |"5", 5|,
+        |"6", 6|, |"7", 7|, |"8", 8|,
+        |"9", 9|,
+        |".", POINT|,      |",", POINT|,         |"Plus", ADD|,
+        |"-", SUB|,        |"*", MUL|,           |"/", DIV|,
+        |"%", PART|,       |"=", EQUALS|,        |"Return", EQUALS|,
+        |"Enter", EQUALS|, |"Backspace", ERASE|, |"Esc", CLEAR|
+    ) {
+        calculator.listen(window, $keys, $which);
+    }
+    RunWindows();
+    0
+}

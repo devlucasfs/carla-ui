@@ -19,7 +19,7 @@ extend Site {
         @destruct(self); @destruct(&eva);
         toy_frame("The file asks the system, and has an answer for when it says nothing.", "Set the variable, and drag the port", APPLE, Column(
             Wrap(Switch("COFFEE_HOST =", &has_host), TextField(&host, "cafe.dev")::on_change(::Site.only_output, self)::disabled(!has_host)::width(210))::gap(12)::cross(.center),
-            Row(Textf("port %", port)::font(CODE_FONT)::size(14)::color(if port > 65535 : 0xFFFF7043 else WHITE)::width(100), Expanded(Slider(&port, 1, 100000)::on_change(::Site.server_changed, self)))::gap(12)::wide(),
+            Row(Textf(Say("port %"), port)::font(CODE_FONT)::size(14)::color(if port > 65535 : 0xFFFF7043 else WHITE)::width(100), Expanded(Slider(&port, 1, 100000)::on_change(::Site.server_changed, self)))::gap(12)::wide(),
             about_with_code(if port > 65535 : "There is no such port: `clamp` brings it to 65535." else "It is a port, so `clamp` leaves it as it is.", 13, APPLE),
         )::gap(14)::cross(.stretch))
     }
@@ -30,15 +30,15 @@ extend Site {
         toy_frame("The user only writes what is different.", "Try merge in the place of deepmerge", APPLE, Column(
             Segmented(&join, "deepmerge", "merge")::on_change(::Site.merge_changed, self),
             Wrap(Switch("port: 8080", &user_port)::on_change(::Site.merge_changed, self), Switch("tls: { version: 3 }", &user_tls)::on_change(::Site.merge_changed, self), Switch("debug: true", &user_debug)::on_change(::Site.merge_changed, self))::gap(18),
-            Row(Icon(if lost : IconName.warning else IconName.success)::color(if lost : 0xFFFF7043 else 0xFF7CC68A)::width(20)::height(20), Expanded(Text(if lost : "tls.on is lost: merge changed the whole map." else "Nothing of the base was lost.")::color(if lost : 0xFFFF7043 else MUTED)))::gap(10)::wide(),
+            Row(Icon(if lost : IconName.warning else IconName.success)::color(if lost : 0xFFFF7043 else 0xFF7CC68A)::width(20)::height(20), Expanded(Text(if lost : Say("tls.on is lost: merge changed the whole map.") else Say("Nothing of the base was lost."))::color(if lost : 0xFFFF7043 else MUTED)))::gap(10)::wide(),
         )::gap(16)::cross(.stretch))
     }
 
     Widget* target_file_toy = fn(self) {
         @destruct(self); @destruct(&eva);
         toy_frame("One `carla build` makes all of the ones that are here.", "Choose the machines", APPLE, Wrap(
-            Switch("Linux on a PC", &for_linux)::on_change(::Site.target_file_changed, self), Switch("Apple Silicon", &for_mac)::on_change(::Site.target_file_changed, self),
-            Switch("Arduino Uno", &for_uno)::on_change(::Site.target_file_changed, self), Switch("The web", &for_web)::on_change(::Site.target_file_changed, self),
+            Switch(Say("Linux on a PC"), &for_linux)::on_change(::Site.target_file_changed, self), Switch("Apple Silicon", &for_mac)::on_change(::Site.target_file_changed, self),
+            Switch("Arduino Uno", &for_uno)::on_change(::Site.target_file_changed, self), Switch(Say("The web"), &for_web)::on_change(::Site.target_file_changed, self),
         )::gap(18))
     }
 

@@ -7,7 +7,7 @@
 Widget* toy_frame = fn(c_strz what, c_strz how, int accent, Widget* inside) {
     let hint := Wrap(
         about_with_code(what, 14, accent),
-        Row(Icon(.touch_app)::color(accent)::width(18)::height(18), Text(how)::weight(600)::color(.white))::gap(6),
+        Row(Icon(.touch_app)::color(accent)::width(18)::height(18), Text(Say(how))::weight(600)::color(.white))::gap(6),
     )::gap(10)::cross(.center);
     Column(hint, inside)::gap(18)::cross(.stretch)::pad(if is_wide() : 22 else 16)::fill(0xFF120B18)::border(white(26), 1)::radius(14)
 }

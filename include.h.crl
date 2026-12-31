@@ -981,8 +981,11 @@ using ui_toast = |
     generic_ptr `id:"home"`         -- its window
 |;
 
--- 0 the windows, the one that is building, colors, text, dark, building, 6 the toasts, their last number, where they are, for how long, the last thing that opened, the letter of an icon, how long the last build took, how many times the colors changed
-using UiContext = |Window*, Window*, int*, io.out_buff, bool, bool, ui_toast*, int, Anchor, int, int, byte*, int, int|;
+-- Of `Translations`: the text of all of them, how many they are, and each one with what it is in the other language
+using ui_language = |byte* `id:"memory"`, int `id:"count"`, c_strz* `id:"from"`, c_strz* `id:"to"`|;
+
+-- 0 the windows, the one that is building, colors, text, dark, building, 6 the toasts, their last number, where they are, for how long, the last thing that opened, the letter of an icon, how long the last build took, how many times the colors changed, 14 the texts of another language
+using UiContext = |Window*, Window*, int*, io.out_buff, bool, bool, ui_toast*, int, Anchor, int, int, byte*, int, int, ui_language*|;
 
 UiContext* ui_mine = fn() {
     let known := ui_context();
@@ -995,6 +998,42 @@ UiContext* ui_mine = fn() {
     ui_start(::ui_event);
     ui_set_theme(PURPLE, .system);
     mine
+}
+
+-- The texts of the app in another language, from now on; "" is for the ones that are in the code. It is a text, that `@embed` brings
+-- from a file: a line that starts with "= " is the line before it in the other language. The others, as "# this", say nothing.
+void Translations = fn(c_strz text) {
+    let mine := ui_mine(); let old := mine->14.*;
+    if old != nil { dump(old->0.*); dump(old->2.* as byte*); dump(old->3.* as byte*); dump(old as byte*); mine->14.* = nil as ui_language*; }
+    ui_schedule();
+    if text == nil || text[0] == 0 : return;
+    let size := text.size(); let memory := alloc(size + 1); mem_copy(memory, text as byte*, size);
+    let lines := 1; for let i : 0..size as int { if memory[i] == 10 as byte { lines++; } }
+    let from := alloc(.(lines * 8) as ulong) as c_strz*; let to := alloc(.(lines * 8) as ulong) as c_strz*;
+    let count := 0; let before := 0; let start := 0;
+    for let i : 0..size as int + 1 {
+        if memory[i] != 10 as byte && memory[i] != 0 : continue;
+        memory[i] = 0 as byte;
+        if memory[start] == 61 as byte && memory[start + 1] == 32 as byte {
+            from[count] = .(memory + before) as c_strz; to[count] = .(memory + start + 2) as c_strz; count++;
+        }
+        before = start; start = i + 1;
+    }
+    let all := alloc(@sizeof(ui_language) as ulong) as ui_language*;
+    all->0.* = memory; all->1.* = count; all->2.* = from; all->3.* = to;
+    mine->14.* = all;
+}
+-- `Text(Say("Save"))`: in the language of `Translations`, or as it is when it isn't there. Valid until the next `Translations`
+c_strz Say = fn(c_strz text) {
+    let mine := ui_mine(); let all := mine->14.*;
+    if all == nil || text == nil : return text;
+    let from := all->2.*;
+    for let i : 0..all->1.* {
+        let one := from[i]; let k := 0;
+        while one[k] != 0 && one[k] == text[k] { k++; }
+        if one[k] == 0 && text[k] == 0 { let to := all->3.*; return to[i]; }
+    }
+    text
 }
 
 byte* ui_take = fn(ulong size) {
@@ -1464,7 +1503,7 @@ Widget* Modal = fn(bool* open, c_strz title, Widget* inside, []Widget* actions) 
     let end := Row()::gap(8)::align(.end); let i := 0 as ulong;
     while i < count { end.add(all[i]); i++; }
     let panel := Card(Column(
-        Row(Expanded(Text(title)::style(.title)), ui_touch(.close)::sets(open, false)::tip("Close")),
+        Row(Expanded(Text(title)::style(.title)), ui_touch(.close)::sets(open, false)::tip(Say("Close"))),
         Scroll(inside), if count > 0 : end else nil as Widget*,
     )::gap(16)::cross(.stretch))::radius(16)::pad(24, 20)::shadow(6)::max_width(480)::wide()::enter(.zoom);
     ui_veil(open, panel, .center, 16);
@@ -1478,7 +1517,7 @@ Widget* Confirm = fn(bool* open, Look look, c_strz title, c_strz text, c_strz ye
     answer->0.* = open; answer->1.* = call; answer->2.* = who;
     let panel := Card(Column(
         Text(title)::style(.title), Text(text)::color(.faint),
-        Row(ui_said("Cancel")::sets(open, false), Button(yes, ::ui_yes, answer)::look(look))::gap(8)::align(.end),
+        Row(ui_said(Say("Cancel"))::sets(open, false), Button(yes, ::ui_yes, answer)::look(look))::gap(8)::align(.end),
     )::gap(14)::cross(.stretch))::radius(16)::pad(24)::shadow(6)::max_width(400)::wide()::enter(.zoom);
     ui_veil(open, panel, .center, 16);
     nil as Widget*
@@ -1491,7 +1530,7 @@ Widget* Prompt = fn(bool* open, c_strz title, Field* field, c_strz hint, c_strz 
     answer->0.* = open; answer->1.* = call; answer->2.* = who;
     let panel := Card(Column(
         Text(title)::style(.title), TextField(field, hint)::on_submit(::ui_yes, answer)::focus(),
-        Row(ui_said("Cancel")::sets(open, false), Button(yes, ::ui_yes, answer))::gap(8)::align(.end),
+        Row(ui_said(Say("Cancel"))::sets(open, false), Button(yes, ::ui_yes, answer))::gap(8)::align(.end),
     )::gap(14)::cross(.stretch))::radius(16)::pad(24)::shadow(6)::max_width(400)::wide()::enter(.zoom);
     ui_veil(open, panel, .center, 16);
     nil as Widget*
@@ -1551,8 +1590,8 @@ Widget* Palette = fn(bool* open, Field* search, fn_ref chosen, generic_ptr who, 
         i++;
     }
     let panel := Card(Column(
-        TextField(search, "What do you want to do?")::on_submit(::ui_first_command, mine)::focus(),
-        if shown > 0 : list else Text("Nothing with that name")::color(.faint)::pad(12, 9),
+        TextField(search, Say("What do you want to do?"))::on_submit(::ui_first_command, mine)::focus(),
+        if shown > 0 : list else Text(Say("Nothing with that name"))::color(.faint)::pad(12, 9),
     )::gap(8)::cross(.stretch))::pad(10)::radius(14)::shadow(7)::max_width(520)::wide()::enter(.zoom);
     ui_veil(open, panel, .top, if WindowHeight() > 500 : 70 else 12);
     nil as Widget*

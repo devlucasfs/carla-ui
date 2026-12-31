@@ -18,7 +18,7 @@ Widget* facts = fn() {
 extend Site {
     Widget* hero = fn(self) {
         let wide := is_wide();
-        let play := Row(Icon(.play_arrow)::filled()::color(ROSE)::width(20)::height(20), Text("Play with it")::weight(600)::color(ROSE))
+        let play := Row(Icon(.play_arrow)::filled()::color(ROSE)::width(20)::height(20), Text(Say("Play with it"))::weight(600)::color(ROSE))
             ::gap(7)::pad(18, 12)::radius(10)::border(Alpha(ROSE, 190), 1)::fill(Alpha(ROSE, 26))::on_tap(::Site.go_to, self)::value(AT_PLAY);
         let intro := Column(
             Text("Carla")::font(TITLE_FONT)::size(if wide : 118 else 82)::bold()::ink(GRAPE, ROSE)::leading(105),

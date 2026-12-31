@@ -15,7 +15,7 @@ Widget* chart_line = fn(c_strz name, c_strz detail, int length, int ms, Widget* 
 
     let names := Row(
         Text(name)::size(16)::weight(if carla : 700 else 500)::color(.white),
-        Expanded(Text(detail)::size(13)::color(MUTED)::one_line()),
+        Expanded(Text(Say(detail))::size(13)::color(MUTED)::one_line()),
         value.size(16)::weight(600)::color(.white),
     )::gap(10);
     let bar := Row(Box(nil as Widget*)::height(12)::radius(6)::fill(if carla : ROSE else OTHERS)::animate(ms)::flex(filled))::wide()::key(1);
@@ -86,12 +86,12 @@ extend Site {
         let tied := 0;
         for let i : 0..LANGUAGES {
             if speed_in(program, i) < best : continue;
-            if tied > 0 { result.push(" and "); }
+            if tied > 0 { result.push(" "); result.push(Say("and")); result.push(" "); }
             result.push(language_name(i)); tied++;
         }
-        result.push(if tied > 1 : ", at the same time" else " got there first");
+        if tied > 1 { result.push(", "); result.push(Say("at the same time")); } else { result.push(" "); result.push(Say("got there first")); }
         let detail := text_buf.init(64 as ulong); defer detail.deinit();
-        if ahead > 0 { detail.push("By "); detail.push(ahead); detail.push(37 as byte); detail.push(" faster than Carla. We don't win all of them."); } else { detail.push("Choose another program: the result isn't always this one."); }
+        if ahead > 0 { detail.push(Say("Faster than Carla by")); detail.push(" "); detail.push(ahead); detail.push(37 as byte); detail.push(". "); detail.push(Say("We don't win all of them.")); } else { detail.push(Say("Choose another program: the result isn't always this one.")); }
         Notify(if ahead > 0 : Tone.info else Tone.success, result.as_cstr(), detail.as_cstr());
     }
     -- Another program while they run: from the start
@@ -105,7 +105,7 @@ extend Site {
             let part := ui_within(time * speed_in(program, i) / best, 0, RACE_MS);
             let there := part == RACE_MS;
             let under := if program == 0 : nil as Widget* else Textf("% ms", time_in(program, i) * part / RACE_MS)::size(13)::color(MUTED);
-            lines.add(chart_line(language_name(i), "", part * LONGEST / RACE_MS, 0, if there : Text("finished") else percent(part * 100 / RACE_MS), under)::key(i + 1));
+            lines.add(chart_line(language_name(i), "", part * LONGEST / RACE_MS, 0, if there : Text(Say("finished")) else percent(part * 100 / RACE_MS), under)::key(i + 1));
         }
         lines
     }
@@ -131,7 +131,7 @@ extend Site {
 
     Widget* programs = fn(self) {
         @destruct(self);
-        let go := Row(Icon(.flag)::color(.white)::width(18)::height(18), Text(if racing : "Racing..." else "Race")::weight(600)::color(.white))
+        let go := Row(Icon(.flag)::color(.white)::width(18)::height(18), Text(if racing : Say("Racing...") else Say("Race"))::weight(600)::color(.white))
             ::gap(7)::pad(16, 9)::radius(9)::gradient(GRAPE, ROSE, false);
         let control := Wrap(program_menu(&program)::on_change(::Site.other_program, self), if racing : go else go.on_tap(::Site.start_race, self))::gap(10)::cross(.center);
 
@@ -152,7 +152,7 @@ extend Site {
         let lines := Column()::gap(18)::cross(.stretch);
         for let i : 0..servers {
             let server := server_of(first_server + i); let speed := requests_per_mb(&server); @destruct(&server);
-            let under := Textf("% thousand requests/s with % MB", .(requests + 500) / 1000, .(memory + 5) / 10)::size(13)::color(MUTED);
+            let under := Textf(Say("% thousand requests/s with % MB"), .(requests + 500) / 1000, .(memory + 5) / 10)::size(13)::color(MUTED);
             lines.add(chart_line(language, library, speed * LONGEST / best, 350, with_comma(speed), under)::key(i + 1));
         }
 

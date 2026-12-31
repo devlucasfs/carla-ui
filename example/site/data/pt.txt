@@ -1,0 +1,758 @@
+# The page in Portuguese. A line that starts with "= " is the line before it, in the other language.
+# The text in English has to be the same as in the code. The docs, the code and what it prints stay in English.
+
+# ---------------------------------------------------------------- the bar, and what opens over the page
+Carla, a systems language that hides nothing from you
+= Carla, uma linguagem de sistemas que não esconde nada de você
+Download
+= Baixar
+Standard library
+= Biblioteca padrão
+Library
+= Biblioteca
+Language
+= Linguagem
+Targets
+= Alvos
+Tools
+= Ferramentas
+Community
+= Comunidade
+Go to anything
+= Ir para qualquer lugar
+Search the docs
+= Buscar na documentação
+Download the .sh?
+= Baixar o .sh?
+The script compiles Carla and its tools from source, and installs them in ~/.carla. It needs git, gcc, g++, cargo, go, ocaml and perl.
+= O script compila a Carla e as ferramentas dela a partir do código-fonte e instala tudo em ~/.carla. Ele precisa de git, gcc, g++, cargo, go, ocaml e perl.
+Looking for the Windows installer?
+= Procurando o instalador do Windows?
+Copy the command
+= Copiar o comando
+Go to the start
+= Ir para o início
+Play with it
+= Experimente
+Go to the language
+= Ir para a linguagem
+Go to the frameworks
+= Ir para os frameworks
+Go to the benchmarks
+= Ir para os benchmarks
+Go to the targets
+= Ir para os alvos
+Go to the tools
+= Ir para as ferramentas
+Go to the community
+= Ir para a comunidade
+Docs: Standard library
+= Docs: Biblioteca padrão
+Open GitHub
+= Abrir o GitHub
+Mudar para português
+= Switch to English
+
+# these three are of carla-ui
+What do you want to do?
+= O que você quer fazer?
+Nothing with that name
+= Nada com esse nome
+Close
+= Fechar
+
+# ---------------------------------------------------------------- the codes
+Copy
+= Copiar
+Copied
+= Copiado
+It goes in a terminal.
+= É só colar em um terminal.
+It is a whole file, ready to use.
+= É um arquivo inteiro, pronto para usar.
+It is a whole program, ready to build.
+= É um programa inteiro, pronto para compilar.
+Run example
+= Rodar o exemplo
+This same code, running in a window of the page.
+= Este mesmo código, rodando em uma janela da página.
+
+# ---------------------------------------------------------------- the docs
+Before
+= Anterior
+Next
+= Próxima
+In this page
+= Nesta página
+No page has these words.
+= Nenhuma página tem essas palavras.
+The docs are only in English for now.
+= A documentação ainda está só em inglês.
+
+# ---------------------------------------------------------------- the start
+A systems language that hides nothing from you.
+= Uma linguagem de sistemas que não esconde nada de você.
+Low level when you want it, comfortable when you need it. With its own backend, no libc and no LLVM in the way.
+= Baixo nível quando você quer, conforto quando você precisa. Com um backend próprio, sem libc e sem LLVM no caminho.
+Get started
+= Comece aqui
+Version 26.8 patch 1 (alpha)
+= Versão 26.8 patch 1 (alpha)
+a static hello world
+= um hello world estático
+in an ordinary integer
+= em um inteiro comum
+libraries to link
+= bibliotecas para linkar
+of RAM in its smallest target
+= de RAM no menor alvo
+Carla 26.8 patch 1 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= Carla 26.8 patch 1 (alpha). Esta página também é feita em Carla: carla-ui e o WebAssembly da Morgana, sem escrever HTML.
+
+# ---------------------------------------------------------------- the apps
+Don't read about it. Touch it.
+= Não leia sobre ela. Mexa nela.
+These are apps made with carla-ui, the framework of this page. Nothing here is a video: open one, and it runs.
+= Estes são apps feitos com carla-ui, o framework desta página. Nada aqui é vídeo: abra um e ele roda.
+Beat it at chess
+= Vença no xadrez
+The rules, and the computer that thinks, are 340 lines of Carla. They run here, in your browser.
+= As regras e o computador que pensa são 340 linhas de Carla. Elas rodam aqui, no seu navegador.
+Play chess
+= Jogar
+Do the math
+= Faça as contas
+A calculator with 246 lines, for the mouse and the keyboard. The same file is an app for Linux, Windows and Android.
+= Uma calculadora com 246 linhas, para o mouse e o teclado. O mesmo arquivo é um app para Linux, Windows e Android.
+Calculate
+= Calcular
+Ten thousand widgets
+= Dez mil widgets
+Each square is a widget, and all of them change in each frame. See how long that takes in your own machine.
+= Cada quadrado é um widget, e todos mudam a cada quadro. Veja quanto isso demora na sua máquina.
+Stress it
+= Teste o limite
+A whole app
+= Um app inteiro
+Charts, a table, modals, notices, and windows inside of a window. All of it is one file, with less than 200 lines.
+= Gráficos, tabela, modais, avisos e janelas dentro de uma janela. Tudo em um arquivo só, com menos de 200 linhas.
+Open it
+= Abrir
+
+# ---------------------------------------------------------------- Carla
+The language
+= A linguagem
+What you read is what runs
+= O que você lê é o que roda
+A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
+= Uma linguagem de sistemas multiparadigma. O layout dos seus dados, as chamadas ao kernel e o que acontece na compilação estão todos no código.
+Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
+= A Carla está em alpha. A documentação tem uma página com o que falta, e vale a pena ler antes de um projeto sério.
+Read the docs
+= Ler a documentação
+Nothing implicit
+= Nada implícito
+No silent conversion, no hidden allocation. A number that gets narrower says so with `as`, and an `if` only takes a bool.
+= Nenhuma conversão silenciosa, nenhuma alocação escondida. Um número que perde tamanho diz isso com `as`, e um `if` só aceita bool.
+Data first, methods later
+= Primeiro os dados, depois os métodos
+A tuple is just its bytes. `extend` adds functions to it, and to int, and to any array, without changing the layout.
+= Uma tupla é só os bytes dela. `extend` dá funções a ela, ao int e a qualquer array, sem mudar o layout.
+It knows its own types
+= Ela conhece os próprios tipos
+Names, offsets and notes of a type are values at compile time. JSON is one call, and there is no reflection at run time to pay for.
+= Nomes, posições e notas de um tipo são valores na compilação. JSON é uma chamada, e não há reflexão em tempo de execução para pagar.
+Errors where you made them
+= O erro aparece onde você errou
+A concept checks your type at the call. You read about your type, and not about line 40 of somebody's template.
+= Um concept confere o seu tipo na chamada. Você lê sobre o seu tipo, e não sobre a linha 40 do template de outra pessoa.
+The kernel is one keyword away
+= O kernel está a uma palavra de distância
+`syscall!`, `reg[...]`, `asm!` and `fn_ref` are part of the language. No vendor header.
+= `syscall!`, `reg[...]`, `asm!` e `fn_ref` fazem parte da linguagem. Nenhum header de fabricante.
+It never drags a runtime
+= Ela nunca arrasta um runtime
+No garbage collector and no libc by default. The binary has what you wrote and the little that it needs to start.
+= Sem coletor de lixo e, por padrão, sem libc. O binário tem o que você escreveu e o pouco que ele precisa para começar.
+
+Data with behavior
+= Dados com comportamento
+A tuple holds the data and `extend` gives it methods. No vtable and no hidden field.
+= Uma tupla guarda os dados e `extend` dá métodos a ela. Sem vtable e sem campo escondido.
+JSON from a type
+= JSON a partir de um tipo
+The compiler reads the notes between backticks and writes the serializer for you.
+= O compilador lê as notas entre crases e escreve o serializador para você.
+Really big numbers
+= Números realmente grandes
+From 8 to 2048 bits with the same operators, and without a library.
+= De 8 a 2048 bits com os mesmos operadores, e sem biblioteca.
+Switch with guards
+= Switch com guardas
+A case never falls into the next one, and the whole `switch` is a value.
+= Um case nunca cai no seguinte, e o `switch` inteiro é um valor.
+One source, many machines
+= Um código, muitas máquinas
+The block of another target never reaches the compiler.
+= O bloco de outro alvo nunca chega ao compilador.
+Down to the bit
+= Até o último bit
+Turns on the LED of an Arduino Uno. Registers are part of the language.
+= Acende o LED de um Arduino Uno. Registradores fazem parte da linguagem.
+Precompiler, ships with Carla
+= Pré-compilador, vem com a Carla
+The precompiler. It joins the files of your project and expands the macros before the compiler sees them, so @for can write the same method for ten types and you write it once.
+= O pré-compilador. Ele junta os arquivos do seu projeto e expande as macros antes de o compilador vê-las. Assim o @for escreve o mesmo método para dez tipos, e você escreve uma vez.
+
+A Person is 16 bytes, and nothing else.
+= Uma Person é 16 bytes, e mais nada.
+Add a birthday
+= Faça um aniversário
+bytes 0 to 7
+= bytes 0 a 7
+bytes 8 to 15
+= bytes 8 a 15
+Old enough. Again?
+= Já cresceu. De novo?
+Start again
+= Recomeçar
+A User has three fields.
+= Um User tem três campos.
+Choose the ones that go out
+= Escolha os que vão sair
+The number, as user_id
+= O número, como user_id
+The name
+= O nome
+The one that has no name
+= O que não tem nome
+Each type has the same operators.
+= Todos os tipos têm os mesmos operadores.
+Drag it to 300
+= Arraste até 300
+% of the % bits
+= % dos % bits
+The first case that is right takes it.
+= O primeiro case que serve fica com ele.
+Drag the status
+= Arraste o status
+A board, with no system
+= Uma placa, sem sistema
+What is for another machine never gets to the compiler.
+= O que é de outra máquina nunca chega ao compilador.
+Choose where it goes
+= Escolha para onde vai
+Only the 13
+= Só o 13
+Turn all of them on
+= Acender todos
+A light needs both: a pin that is an output, and that is on.
+= Uma luz precisa dos dois: um pino que é saída, e que está ligado.
+Touch the bits
+= Toque nos bits
+pin
+= pino
+
+# ---------------------------------------------------------------- carla-ui and carla-http
+The whole app in one language
+= O app inteiro em uma linguagem só
+The screen and the server are both Carla. The same types, the same tools, and only one language to learn.
+= A tela e o servidor são Carla. Os mesmos tipos, as mesmas ferramentas e uma linguagem só para aprender.
+One code for the window, the web and the phone
+= Um código para a janela, a web e o celular
+Apps in the style of Flutter: you say how the screen is for the values of now, and only what changed is drawn again. This page is made with it.
+= Apps no estilo do Flutter: você diz como é a tela para os valores de agora, e só o que mudou é desenhado de novo. Esta página é feita com ele.
+In a desktop it is for Linux and Windows on x86_64. The web needs a browser with memory64: Chrome 133 or Firefox 134, and not Safari yet.
+= No desktop, é para Linux e Windows em x86_64. A web precisa de um navegador com memory64: Chrome 133 ou Firefox 134. O Safari ainda não.
+Read the guide
+= Ler o guia
+All the examples
+= Todos os exemplos
+The code of this page
+= O código desta página
+No setState
+= Sem setState
+Change your values in the function of a button. After each event the screen is made again, and only what is different changes.
+= Mude seus valores na função de um botão. Depois de cada evento a tela é feita de novo, e só o que é diferente muda.
+More than 90 widgets
+= Mais de 90 widgets
+Tables, charts, modals, notices, menus, calendars. A list with a million items only makes the ones that you see.
+= Tabelas, gráficos, modais, avisos, menus, calendários. Uma lista com um milhão de itens só cria os que você vê.
+You don't write HTML
+= Você não escreve HTML
+Qt draws it in Linux and in Windows. In the web it is WebAssembly made by Morgana: the first example here is one file of 155 KB.
+= No Linux e no Windows, quem desenha é o Qt. Na web é WebAssembly feito pela Morgana: o primeiro exemplo daqui é um arquivo só, de 155 KB.
+Names, and not numbers
+= Nomes, e não números
+`.center`, `.danger`, `Icon(.rocket_launch)`: all of the icons and the fonts of Google are there, by their names.
+= `.center`, `.danger`, `Icon(.rocket_launch)`: todos os ícones e fontes do Google estão lá, pelo nome.
+A counter
+= Um contador
+A tuple with the values, and a `build` that says how they look. There is no `setState`.
+= Uma tupla com os valores, e um `build` que diz como eles aparecem. Não existe `setState`.
+A form
+= Um formulário
+A field writes in its value by itself, and what is wrong with it goes under it.
+= Um campo escreve sozinho no valor dele, e o que está errado aparece embaixo.
+A modal
+= Um modal
+It goes in any place of the `build`. Notices, drawers and menus are like it.
+= Ele vai em qualquer lugar do `build`. Avisos, gavetas e menus são iguais.
+A million rows
+= Um milhão de linhas
+Only the ones that are seen exist. A tap on a title asks for another order.
+= Só existem as que aparecem. Um toque em um título pede outra ordem.
+Charts, and a font
+= Gráficos, e uma fonte
+The font comes from Google one time, and stays.
+= A fonte vem do Google uma vez, e fica.
+HTTP/3 without a proxy in front of it
+= HTTP/3 sem um proxy na frente
+Routes, middlewares, JSON, files and WebSocket. HTTP/3, HTTP/2 and HTTP/1.1 answer in the same port, and your service is the same for the three.
+= Rotas, middlewares, JSON, arquivos e WebSocket. HTTP/3, HTTP/2 e HTTP/1.1 respondem na mesma porta, e o seu serviço é o mesmo para os três.
+What you write is Carla, and the engine under it is made in Rust. It is for Linux and Windows on x86_64.
+= O que você escreve é Carla, e o motor por baixo é feito em Rust. É para Linux e Windows em x86_64.
+See its functions
+= Ver as funções
+How it was measured
+= Como foi medido
+Three protocols, one port
+= Três protocolos, uma porta
+The client chooses HTTP/3, HTTP/2 or HTTP/1.1. `init_dev` makes a certificate by itself, to try it now.
+= O cliente escolhe HTTP/3, HTTP/2 ou HTTP/1.1. `init_dev` cria um certificado sozinho, para testar agora.
+Next to axum
+= Lado a lado com o axum
+288 thousand requests in a second with 14 MB of memory. The numbers are in the next section, with the ones where it loses.
+= 288 mil requisições por segundo com 14 MB de memória. Os números estão na próxima seção, junto com os casos em que ele perde.
+Middlewares are functions
+= Middlewares são funções
+They go before the service in its route. One of them can answer, change what comes after it, or refuse.
+= Eles vêm antes do serviço na rota. Um deles pode responder, mudar o que vem depois ou recusar.
+It is live, too
+= Também é ao vivo
+WebSocket and events of the server work over the three protocols, and a service that waits doesn't stop the others.
+= WebSocket e eventos do servidor funcionam nos três protocolos, e um serviço que espera não para os outros.
+Hello, HTTP/3
+= Olá, HTTP/3
+A service is a function that gets the request and what answers it.
+= Um serviço é uma função que recebe a requisição e o que responde a ela.
+A JSON API
+= Uma API JSON
+A value of the body by its path. When it isn't there, it is `nil`.
+= Um valor do corpo, pelo caminho dele. Quando não está lá, é `nil`.
+A middleware
+= Um middleware
+The last function of a route is the service. The ones before it are middlewares.
+= A última função de uma rota é o serviço. As anteriores são middlewares.
+A WebSocket
+= Um WebSocket
+A tuple with three functions, and each connection has its own.
+= Uma tupla com três funções, e cada conexão tem a sua.
+Live events
+= Eventos ao vivo
+The answer goes little by little, and the others don't wait for it.
+= A resposta vai aos poucos, e os outros não esperam por ela.
+A server doesn't run in a browser: this is what the real one answers.
+= Um servidor não roda no navegador: isto é o que o de verdade responde.
+Choose how to ask
+= Escolha como pedir
+Send another name, or none
+= Mande outro nome, ou nenhum
+no name
+= sem nome
+Send the key
+= Mande a chave
+Say something
+= Diga alguma coisa
+hi
+= oi
+Send
+= Enviar
+Listen to it
+= Escute
+Listening...
+= Escutando...
+Connect
+= Conectar
+
+# ---------------------------------------------------------------- the benchmarks
+Fast, and the numbers are here
+= Rápida, e os números estão aqui
+Carla has its own backend, and runs next to the languages that have LLVM behind them. Where it loses, you see it here too.
+= A Carla tem um backend próprio e corre lado a lado com linguagens que têm o LLVM por trás. Onde ela perde, você também vê aqui.
+Pure computing
+= Computação pura
+Speed compared with Carla. A longer bar is better.
+= Velocidade em relação à Carla. Barra maior é melhor.
+Carla is 1x: a lower number is slower, a higher one is faster. Carla loses in some programs, such as fib, knapsack and nbody. Median of 10 runs on a Ryzen 5 4600G with Linux, on one core.
+= A Carla é 1x: um número menor é mais lento, um maior é mais rápido. A Carla perde em alguns programas, como fib, knapsack e nbody. Mediana de 10 execuções em um Ryzen 5 4600G com Linux, em um núcleo.
+The 27 programs
+= Os 27 programas
+Average of 27 programs
+= Média de 27 programas
+Race
+= Corrida
+Racing...
+= Correndo...
+finished
+= chegou
+and
+= e
+at the same time
+= ao mesmo tempo
+got there first
+= chegou primeiro
+Faster than Carla by
+= Mais rápida que a Carla em
+We don't win all of them.
+= A gente não ganha todas.
+Choose another program: the result isn't always this one.
+= Escolha outro programa: o resultado nem sempre é este.
+HTTP server
+= Servidor HTTP
+Requests per second for each MB of RAM. A longer bar is better.
+= Requisições por segundo para cada MB de RAM. Barra maior é melhor.
+% thousand requests/s with % MB
+= % mil requisições/s com % MB
+The servers and the script
+= Os servidores e o script
+512 connections, one request at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.
+= 512 conexões, uma requisição por vez em cada. Nenhuma requisição falhou em nenhum deles. 6 threads de CPU para o servidor, RAM no pico.
+24 connections, 64 requests at a time in each. Not one request failed in any of them. 6 CPU threads for the server, RAM at its peak.
+= 24 conexões, 64 requisições por vez em cada. Nenhuma requisição falhou em nenhum deles. 6 threads de CPU para o servidor, RAM no pico.
+24 connections, 16 requests at a time in each. Node has no HTTP/3 server. axum has none of its own: here quinn receives the requests.
+= 24 conexões, 16 requisições por vez em cada. O Node não tem servidor HTTP/3. O axum não tem um próprio: aqui o quinn recebe as requisições.
+Bun.serve, 6 processes
+= Bun.serve, 6 processos
+node:http, 6 processes
+= node:http, 6 processos
+node:http2, 6 processes
+= node:http2, 6 processos
+
+# ---------------------------------------------------------------- the targets
+It runs on these
+= Ela roda nestes
+The same language from a desktop to a chip with 2 KiB of RAM. Pick a processor to see its command.
+= A mesma linguagem, de um desktop a um chip com 2 KiB de RAM. Escolha um processador para ver o comando.
+All the targets
+= Todos os alvos
+Microcontrollers
+= Microcontroladores
+Morgana's own optimizer and register allocator. The benchmarks above are this target.
+= Otimizador e alocador de registradores da própria Morgana. Os benchmarks acima são deste alvo.
+A Mach-O binary, also when the build machine is Linux. Needs clang and ld64.lld, or Xcode.
+= Um binário Mach-O, mesmo quando você compila no Linux. Precisa de clang e ld64.lld, ou do Xcode.
+From a server to the phone in your pocket. On Android you can compile inside Termux.
+= De um servidor ao celular no seu bolso. No Android, você pode compilar dentro do Termux.
+Bare metal
+= Sem sistema operacional
+F103, F205 and F405. You get the whole firmware: startup, linker script, .elf, .bin and .hex.
+= F103, F205 e F405. Você recebe o firmware inteiro: startup, linker script, .elf, .bin e .hex.
+The Xtensa backend is made by Morgana, and the result goes inside a project of ESP-IDF.
+= O backend Xtensa é da própria Morgana, e o resultado entra em um projeto do ESP-IDF.
+Linux, bare metal, ESP32-C3
+= Linux, sem sistema, ESP32-C3
+RV64 with Linux, the ESP32-C3, or any RV32 core with the extensions that you choose.
+= RV64 com Linux, o ESP32-C3 ou qualquer núcleo RV32 com as extensões que você escolher.
+Bare metal, Arduino Uno
+= Sem sistema, Arduino Uno
+2 KiB of RAM and 64-bit integers anyway. The build needs an override in the Sake file: see the Sake docs.
+= 2 KiB de RAM e, mesmo assim, inteiros de 64 bits. O build precisa de um override no arquivo Sake: veja a documentação do Sake.
+Your chip
+= O seu chip
+Any Cortex-M, any RV32
+= Qualquer Cortex-M, qualquer RV32
+Choose the core and get a static archive. The startup and the HAL are the ones of your vendor.
+= Escolha o núcleo e receba uma biblioteca estática. O startup e a HAL são os do seu fabricante.
+
+# ---------------------------------------------------------------- Morgana
+Machine code without a mountain of LLVM
+= Código de máquina sem uma montanha de LLVM
+A small text language that becomes a binary. Carla uses it, and your own compiler can too: write a file, call one function.
+= Uma linguagem de texto pequena que vira um binário. A Carla usa, e o seu compilador também pode: escreva um arquivo, chame uma função.
+Use it in your compiler
+= Use no seu compilador
+All the instructions
+= Todas as instruções
+You learn it in an afternoon
+= Você aprende em uma tarde
+About 50 instructions with one shape. No phi nodes, no metadata, no builder API that changes in every version.
+= Cerca de 50 instruções com o mesmo formato. Sem nós phi, sem metadados, sem uma API que muda a cada versão.
+One library, one function
+= Uma biblioteca, uma função
+Give it a .morg file and a target. It assembles, links and leaves a binary, called from C or from anything that calls C.
+= Dê a ela um arquivo .morg e um alvo. Ela monta, linka e entrega um binário, chamada de C ou de qualquer coisa que chame C.
+It does the hard part
+= Ela faz a parte difícil
+Tuple layout, stack, calling conventions and register allocation belong to it. You only say what the program does.
+= Layout das tuplas, pilha, convenções de chamada e alocação de registradores são com ela. Você só diz o que o programa faz.
+Made for hardware too
+= Feita para hardware também
+A bit of a register is one instruction. AVR and Xtensa are backends of its own, and LLVM is an optional one for the rest.
+= Um bit de um registrador é uma instrução. AVR e Xtensa são backends próprios, e o LLVM é opcional para o resto.
+Hello, kernel
+= Olá, kernel
+Two system calls, no libc. The text is written as its bytes.
+= Duas chamadas de sistema, sem libc. O texto é escrito como os bytes dele.
+Recursion
+= Recursão
+`@_ :` names the parameters, `brez` jumps when the value is zero.
+= `@_ :` dá nome aos parâmetros, `brez` pula quando o valor é zero.
+A loop, with libc
+= Um loop, com libc
+What changes lives in an `alloc`. There are no phi nodes to place.
+= O que muda mora em um `alloc`. Não há nós phi para colocar.
+Pointers
+= Ponteiros
+`alloc` is a slot and `ptr` is an address. Every access says its type.
+= `alloc` é um espaço e `ptr` é um endereço. Todo acesso diz o tipo.
+One bit of one port is one instruction. This one is for the ATmega328P.
+= Um bit de uma porta é uma instrução. Este é para o ATmega328P.
+A text is only its bytes, and the kernel gets how many they are.
+= Um texto é só os bytes dele, e o kernel recebe quantos são.
+Write something
+= Escreva alguma coisa
+gives %
+= dá %
+runs
+= roda
+waits
+= espera
+Each call waits for the one that it made.
+= Cada chamada espera a que ela fez.
+Press play
+= Aperte o play
+Two slots change, and nothing else.
+= Dois espaços mudam, e mais nada.
+up to %
+= até %
+`increment` gets where the number is, and not the number.
+= `increment` recebe onde o número está, e não o número.
+it starts with
+= começa com
+An instruction changes one bit, and the others stay as they are.
+= Uma instrução muda um bit, e os outros ficam como estão.
+Touch a pin, and again
+= Toque em um pino, e de novo
+Play
+= Rodar
+Pause
+= Pausar
+Play again
+= De novo
+Step
+= Passo
+
+# ---------------------------------------------------------------- Runa
+Compile-time runtime
+= Runtime de compilação
+Lua where your program needs a brain
+= Lua onde o seu programa precisa pensar
+It runs Lua inside a program. In Carla it answers one question for each block of code: does this target need it?
+= Ela roda Lua dentro de um programa. Na Carla, responde a uma pergunta para cada bloco de código: este alvo precisa dele?
+Runa runs a subset of Lua. `else`, nested loops and the standard library of Lua are not there yet, and the docs list what else is missing.
+= A Runa roda uma parte do Lua. `else`, loops aninhados e a biblioteca padrão do Lua ainda não estão lá, e a documentação lista o que mais falta.
+Embed it in C
+= Use dentro de C
+What is missing
+= O que falta
+Build rules that you can read
+= Regras de build que dá para ler
+A condition is `os == Linux and debug == 1`. It lives in a script of your project, and not in flags of the compiler.
+= Uma condição é `os == Linux and debug == 1`. Ela mora em um script do seu projeto, e não em flags do compilador.
+What is false disappears
+= O que é falso desaparece
+The block of another target is gone before the compiler looks at it. It costs nothing, not even a branch.
+= O bloco de outro alvo some antes de o compilador olhar. Não custa nada, nem um desvio.
+A header of 95 lines
+= Um header de 95 linhas
+Your C function goes in as a plain pointer. No bindings to generate and no stack to count by hand.
+= A sua função em C entra como um ponteiro comum. Sem bindings para gerar e sem pilha para contar na mão.
+Clear ownership
+= Dono claro
+Each value that crosses the border is yours to free, or belongs to Runa. The header says which.
+= Cada valor que cruza a fronteira é seu para liberar, ou é da Runa. O header diz qual.
+In a constexpr
+= Em um constexpr
+The condition is Lua, with the names of your project.
+= A condição é Lua, com os nomes do seu projeto.
+A configuration script
+= Um script de configuração
+Tables, conditions and text, in the syntax that everybody knows.
+= Tabelas, condições e texto, na sintaxe que todo mundo conhece.
+Host it in C
+= Dentro de um programa em C
+Your function is a plain C pointer. There is nothing to generate.
+= A sua função é um ponteiro comum de C. Não há nada para gerar.
+Data from C
+= Dados vindos de C
+A table goes in, a value comes out. Every value has one clear owner.
+= Entra uma tabela, sai um valor. Todo valor tem um dono claro.
+The compiler asks Runa, and keeps the first one that is true.
+= O compilador pergunta à Runa e fica com o primeiro que é verdadeiro.
+Change the machine
+= Mude a máquina
+The rule is in the script, and not in the program that reads it.
+= A regra está no script, e não no programa que o lê.
+Change the board
+= Mude a placa
+pins %
+= pinos %
+double_it, in C
+= double_it, em C
+The number goes to C and comes back.
+= O número vai para C e volta.
+Drag it
+= Arraste
+The table is of C, and Lua reads it.
+= A tabela é de C, e o Lua lê.
+Ask for a field
+= Peça um campo
+
+# ---------------------------------------------------------------- Eva
+Configuration
+= Configuração
+A config file that does its homework
+= Um arquivo de configuração que faz a lição de casa
+Defaults, environment and repeated values are solved inside the file. Your program opens it and finds everything ready.
+= Padrões, ambiente e valores repetidos são resolvidos dentro do arquivo. O seu programa abre e encontra tudo pronto.
+The functions
+= As funções
+Read it from C
+= Leia em C
+Less code around your config
+= Menos código em volta da configuração
+A default is `else(env("PORT"), 8080)`. That is one line in the file, and not a ladder of ifs in each program that reads it.
+= Um padrão é `else(env("PORT"), 8080)`. É uma linha no arquivo, e não uma escada de ifs em cada programa que lê.
+Write a value once
+= Escreva um valor uma vez
+`ref(host)` uses it again. The address, the health check and the log line never disagree about the port.
+= `ref(host)` usa de novo. O endereço, o health check e a linha do log nunca discordam sobre a porta.
+It is not a programming language
+= Não é uma linguagem de programação
+No loops and no user functions. A file always ends, and anyone on the team can change it without fear.
+= Sem loops e sem funções do usuário. Um arquivo sempre termina, e qualquer pessoa do time pode mudar sem medo.
+Indentation means nothing
+= Indentação não significa nada
+Sections start with @ and maps have braces. Two spaces too many never took a server down.
+= Seções começam com @ e mapas têm chaves. Dois espaços a mais nunca derrubaram um servidor.
+A server
+= Um servidor
+The default host and the address are decided in the file, not in your code.
+= O host padrão e o endereço são decididos no arquivo, não no seu código.
+Merge the defaults
+= Junte os padrões
+`deepmerge` keeps what the user didn't change, also inside other maps.
+= `deepmerge` mantém o que o usuário não mudou, também dentro de outros mapas.
+Every Carla project has one: what to build, and for which machines.
+= Todo projeto em Carla tem um: o que compilar, e para quais máquinas.
+Clean text
+= Texto limpo
+Paths and text are ready before your program sees them.
+= Caminhos e textos ficam prontos antes de o seu programa ver.
+The functions are resolved already: C sees only the results.
+= As funções já foram resolvidas: o C só vê os resultados.
+The file asks the system, and has an answer for when it says nothing.
+= O arquivo pergunta ao sistema, e tem uma resposta para quando ele não diz nada.
+Set the variable, and drag the port
+= Defina a variável e arraste a porta
+port %
+= porta %
+There is no such port: `clamp` brings it to 65535.
+= Essa porta não existe: `clamp` traz para 65535.
+It is a port, so `clamp` leaves it as it is.
+= É uma porta, então `clamp` deixa como está.
+The user only writes what is different.
+= O usuário só escreve o que é diferente.
+Try merge in the place of deepmerge
+= Teste merge no lugar de deepmerge
+tls.on is lost: merge changed the whole map.
+= tls.on se perdeu: merge trocou o mapa inteiro.
+Nothing of the base was lost.
+= Nada da base se perdeu.
+One `carla build` makes all of the ones that are here.
+= Um `carla build` faz todos os que estão aqui.
+Choose the machines
+= Escolha as máquinas
+Linux on a PC
+= Linux em um PC
+The web
+= A web
+The program gets the name, the type and the text already made.
+= O programa recebe o nome, o tipo e o texto já prontos.
+Choose a file
+= Escolha um arquivo
+This is the config.eva that the program opens.
+= Este é o config.eva que o programa abre.
+Change the file, and not the program
+= Mude o arquivo, e não o programa
+
+# ---------------------------------------------------------------- Sake
+Build language
+= Linguagem de build
+If it runs in a terminal, it fits here
+= Se roda em um terminal, cabe aqui
+The file that says how the output of the compiler becomes a program. Shell commands, with names, conditions and good error messages.
+= O arquivo que diz como a saída do compilador vira um programa. Comandos do shell, com nomes, condições e boas mensagens de erro.
+No plugins
+= Sem plugins
+A step is the command that you would type, between backticks. What you already know is all that you need.
+= Um passo é o comando que você digitaria, entre crases. O que você já sabe é tudo de que precisa.
+It tells you what is missing
+= Ela diz o que falta
+Tools are checked before the build. The message is yours, so it can say how to install them.
+= As ferramentas são conferidas antes do build. A mensagem é sua, então pode dizer como instalá-las.
+A runner
+= Um runner
+What is between backticks runs in the shell.
+= O que está entre crases roda no shell.
+A missing tool
+= Uma ferramenta que falta
+The rule runs when a dependency isn't there. `{@}` is its name.
+= A regra roda quando uma dependência não está lá. `{@}` é o nome dela.
+Only what changes
+= Só o que muda
+Bring the defaults and override one step.
+= Traga os padrões e troque um passo.
+Who calls the runner says what `who` is.
+= Quem chama o runner diz o que é `who`.
+Write a name
+= Escreva um nome
+They are checked before anything runs.
+= Elas são conferidas antes de qualquer coisa rodar.
+Install and remove them
+= Instale e remova
+All of them are here: the runner starts.
+= Todas estão aqui: o runner começa.
+The build stops, with the message of the rule.
+= O build para, com a mensagem da regra.
+The rest of the build is still the one of Basic.
+= O resto do build continua sendo o de Basic.
+Change this step
+= Mude este passo
+Small
+= Pequeno
+Fast
+= Rápido
+To debug
+= Para depurar
+Make the .hex too
+= Fazer o .hex também
+
+# ---------------------------------------------------------------- the Discord
+Join the server
+= Entrar no servidor
+Join our Discord
+= Entre no nosso Discord
+This is where I share what's new in the language: project status, updates on related projects, the open-source community and more. Come follow the ecosystem, ask questions and help shape it.
+= É aqui que eu conto as novidades da linguagem: o estado do projeto, os projetos em volta, a comunidade open source e mais. Venha acompanhar o ecossistema, tirar dúvidas e ajudar a construí-lo.
+language news
+= novidades da linguagem
+project status
+= estado do projeto
+related projects
+= projetos em volta
+open source
+= código aberto
+questions & help
+= dúvidas e ajuda

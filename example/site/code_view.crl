@@ -25,17 +25,17 @@ Widget* line_numbers = fn(c_strz code) {
 Widget* run_bar = fn(int which, int accent, generic_ptr site) {
     let button := Row(
         Icon(.play_arrow)::filled()::color(.white)::width(20)::height(20),
-        Text("Run example")::weight(600)::color(.white),
+        Text(Say("Run example"))::weight(600)::color(.white),
     )::gap(8)::pad(18, 10)::radius(10)::gradient(GRAPE, ROSE, false)::on_tap(::Site.run, site)::value(which);
 
-    let note := Text("This same code, running in a window of the page.")::size(13)::color(MUTED);
+    let note := Text(Say("This same code, running in a window of the page."))::size(13)::color(MUTED);
     Column(line(Alpha(accent, 70)), Wrap(button, note)::gap(14)::cross(.center)::pad(18, 14))::cross(.stretch)
 }
 
 -- ------------------------------------------------------------------------------- the parts of a card, that the docs use too
 
 Widget* card_copy = fn() {
-    Row(Icon(.content_copy)::color(CODE_DIM)::width(15)::height(15), Text("Copy")::size(12)::color(CODE_DIM))::gap(7)::pad(10, 6)::radius(8)
+    Row(Icon(.content_copy)::color(CODE_DIM)::width(15)::height(15), Text(Say("Copy"))::size(12)::color(CODE_DIM))::gap(7)::pad(10, 6)::radius(8)
 }
 Widget* card_bar = fn(c_strz file, int accent, Widget* copy) {
     Row(dot(9, accent), Expanded(Text(file)::font(CODE_FONT)::size(12)::color(CODE_DIM)::one_line()), copy)::gap(10)::pad(16, 7, 8, 7)
