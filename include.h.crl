@@ -43,7 +43,8 @@ using Enter = enum { none, fade, zoom, up, down, left, right };                 
 using ScreenKind = enum { phone, tablet, desktop };                                 -- see `ScreenSize`
 using WindowTheme = enum { carla, macos };                                       -- see `WindowsLike`
 using WindowState = enum { normal, maximized, minimized, full };
-using WindowKind  = enum { normal, dialog, tool, frameless };                   -- a `dialog` stops the other windows; a `frameless` has only what you draw
+-- a `dialog` stops the other windows; a `frameless` has only what you draw; in a `clear` what you don't draw is seen through
+using WindowKind  = enum { normal, dialog, tool, frameless, clear };
 
 -- The first ones are of the theme, and change with it. A function takes one of these or a number, as `Rgb(1, 2, 3)`
 using Color = enum[64] {
@@ -1271,8 +1272,8 @@ Widget* Markdown = fn(c_strz text) { let one := ui_new(K_MARKDOWN); W_TEXT(one) 
 Widget* Spinner = fn() { ui_new(K_SPINNER) }
 -- The values are copied
 Widget* ui_chart_of = fn(int* values, int count, int bars) {
-    let one := ui_new(K_CHART); let own := ui_take(count * 8 + 8 as ulong) as int*;
-    mem_copy(own as byte*, values as byte*, count * 8 as ulong);
+    let one := ui_new(K_CHART); let own := ui_take(.(count * 8 + 8) as ulong) as int*;
+    mem_copy(own as byte*, values as byte*, .(count * 8) as ulong);
     W_TARGET(one) = own as generic_ptr; W_COUNT(one) = count; W_LOOK(one) = bars; W_WIDTH(one) = ALL;
     one
 }

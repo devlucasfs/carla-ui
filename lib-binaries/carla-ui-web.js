@@ -700,7 +700,7 @@ const functions = {
         if (what === 8 && framed) { if (one.state === 2) set_state(one, 0); to_front(one); }
         if (what === 6) one.asks = !!a;
         one.room = null;
-        if (what === 7) { one.kind_ = a; if (framed) { one.frame.classList.add(["", "dialog", "tool", "frameless"][a]); if (a === 3) put_frame(one, one.at[0], one.at[1], one.at[2], one.at[3] - 38); stack(); } }
+        if (what === 7) { if (a === 4) a = 3; one.kind_ = a; if (framed) { one.frame.classList.add(["", "dialog", "tool", "frameless"][a]); if (a === 3) put_frame(one, one.at[0], one.at[1], one.at[2], one.at[3] - 38); stack(); } }
     },
     ui_window_get: (id, what) => what === 0 ? known(id).state : 0,
     ui_modal(id, panel, layers) {

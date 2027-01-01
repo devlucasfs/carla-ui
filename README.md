@@ -287,7 +287,7 @@ let window := OpenWindow("Editor", 800, 600, ::App.edit, self);
 window.min_size(400, 300); window.state(.maximized); window.on_close(::App.leaving, self);
 ```
 
-- **`OpenWindow(..., .dialog)`** stops the others while it is open; `.tool` stays over them; `.frameless` has only what you draw, and `TitleBar("Name")` is its bar. `moves_window()` makes anything be one.
+- **`OpenWindow(..., .dialog)`** stops the others while it is open; `.tool` stays over them; `.frameless` has only what you draw, in a `.clear` the rest is seen through (round corners, a shape of your own), and `TitleBar("Name")` is its bar. `moves_window()` makes anything be one.
 - **`on_close`** is called when the person wants to close it, and then only `window.close()` does it. That is where a "Save it?" goes.
 - **`WindowsLike(.macos)`** gives the windows of a page in the web the look of the ones of macOS.
 - **Also** `to_front` `max_size` `move` `center` `on_top` `toggle_full` `resize` `title` `shortcut`.

@@ -1066,13 +1066,14 @@ struct Edge : QWidget {
 };
 
 struct Window : QWidget, Bound {
-    bool asks = false, sure = false, centered = false;
+    bool asks = false, sure = false, centered = false, clear = false;
     Int layers = 0;                         // how many things the Esc can close
     QPointer<QWidget> panel, before;        // what has the keys while it is open, and who had them
     QList<Edge*> edges;
     Window() { setAttribute(Qt::WA_DeleteOnClose); }
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
+        if (clear) { p.setCompositionMode(QPainter::CompositionMode_Source); p.fillRect(rect(), Qt::transparent); return; }
         p.fillRect(rect(), theme.surface);
         if (!edges.isEmpty() && !isMaximized() && !isFullScreen()) { p.setPen(theme.outline); p.drawRect(rect().adjusted(0, 0, -1, -1)); }
     }
@@ -1275,13 +1276,14 @@ void ui_window_set(void* handle, Int what, Int a, Int b) {
         QWidget* owner = QApplication::activeWindow();
         if (a == 1) { window->setWindowFlags(Qt::Dialog); window->setWindowModality(Qt::ApplicationModal); }
         if (a == 2) window->setWindowFlags(Qt::Tool);
-        if (a == 3) {
+        if (a == 4) { window->clear = true; window->setAttribute(Qt::WA_TranslucentBackground); }
+        if (a == 3 || a == 4) {
             window->setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
             for (const Qt::Edges sides : { Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::Edges(Qt::BottomEdge), Qt::LeftEdge | Qt::TopEdge, Qt::RightEdge | Qt::TopEdge, Qt::LeftEdge | Qt::BottomEdge, Qt::RightEdge | Qt::BottomEdge })
                 window->edges << new Edge(window, sides);
         }
         // over the one that opened it, and not its child: they close on their own
-        if (a != 3 && owner && bound_of(owner)) { window->winId(); if (window->windowHandle()) window->windowHandle()->setTransientParent(owner->windowHandle()); }
+        if (a < 3 && owner && bound_of(owner)) { window->winId(); if (window->windowHandle()) window->windowHandle()->setTransientParent(owner->windowHandle()); }
     }
 }
 Int ui_window_get(void* handle, Int what) {
