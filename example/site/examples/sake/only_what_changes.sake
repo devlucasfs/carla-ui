@@ -1,8 +1,0 @@
-amends "{env:HOME}/.carla/Basic"
-
-override avr_atmega328p::arduino {
-    runner native_bin {
-        `avr-gcc -nostartfiles -mmcu=atmega328p -Os -o {elf} {file}`
-        `avr-objcopy -O ihex -R .eeprom {elf} {hex}`
-    }
-}

@@ -68,7 +68,6 @@ carla build -m example/calculator.crl && ./target/x86_64-linux/native-bin/bin
 | [`fonts.crl`](example/fonts.crl) | The fonts and the icons of Google |
 | [`chess/main.crl`](example/chess/main.crl) | Chess, for two or against the computer |
 | [`browser/main.crl`](example/browser/main.crl) | A web browser |
-| [`site/`](example/site) | The site of Carla, for the web |
 
 ### A calculator
 
@@ -80,17 +79,18 @@ It is one file of 246 lines. Each key is a `Button` with a `value`, so all of th
 
 ![The start of the site, and the apps that run in it](pictures/site.png)
 
-[carla-lang.vercel.app](https://carla-lang.vercel.app) is in [`example/site`](example/site): some 3 800 lines of Carla, with no framework of JavaScript and no page of HTML written by hand. It is the example to read for how a big app is put together:
+[carla-lang.vercel.app](https://carla-lang.vercel.app) has a repository of its own, [Carla-repos/site](https://github.com/Carla-repos/site): some 3 800 lines of Carla, with no framework of JavaScript and no page of HTML written by hand. It is the example to read for how a big app is put together:
 
 - **Each part in its file**: the sections, the texts, what can be touched, and the events. `main.crl` starts with a map of them.
 - **Code to play with**: a slider or a switch changes the code that is shown, and what it prints.
-- **Apps inside of the page**: the chess, the calculator and the studio of this folder, in windows that move and change their size.
-- **The docs of Carla**, with a search. Each page has its address, as `/docs/carla/types`, with `GoTo` and `OnGo`, and is made of widgets from its Markdown.
+- **Apps inside of the page**: the chess, the calculator and the studio of [`example`](example), in windows that move and change their size.
+- **[The docs of Carla](https://github.com/Carla-repos/site/tree/main/site/docs)**, with a search. Each page has its address, as `/docs/carla/types`, with `GoTo` and `OnGo`, and is made of widgets from its Markdown.
 - **Six languages**, the docs too, and two of them from right to left (Darija and Hebrew), with [`Translations`](#in-other-languages). The choice is remembered, and `check.py` says what a change in the English left behind.
 - **For a phone too**, and with its fonts inside.
 
 ```sh
-./example/site/build.sh && ./example/site/serve.py      # http://localhost:8090, that reloads after each build
+git clone https://github.com/Carla-repos/site && cd site
+./build.sh && ./site/serve.py 8090 public      # http://localhost:8090
 ```
 
 ## In Windows
