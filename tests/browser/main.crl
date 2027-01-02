@@ -6,7 +6,14 @@ const io := @import("stdio");
 using Score = |int `id:"all"`, int `id:"wrong"`|;
 extend Score { void check = fn(self, c_strz name, bool right) { @destruct(self); all += 1; if !right { wrong += 1; io.printf("FAIL  %\n", name); } } }
 
-void nap = fn() { let time := .[int64; 2] { 0 as int64, 20000000 as int64 }; _ = syscall! 0x23(&time, 0); Settle(); }
+constexpr(runa: os == Windows) { extern void Sleep = fn(uint32 ms); }
+void nap = fn() {
+    constexpr(runa: os == Windows) { Sleep(20 as uint32); }
+    constexpr(runa: os == Linux) { let time := .[int64; 2] { 0 as int64, 20000000 as int64 }; _ = syscall! 0x23(&time, 0); }
+    Settle();
+}
+-- What a browser asked for later still looks at it, so it can't go away before
+void linger = fn() { let i := 0; while i < 15 { nap(); i++; } }
 -- The page takes its time: up to 10 seconds
 bool titled = fn(Browser* browser, c_strz wanted) {
     let i := 0;
@@ -15,6 +22,181 @@ bool titled = fn(Browser* browser, c_strz wanted) {
     false
 }
 bool found = fn(Browser* browser, int wanted) { let i := 0; while i < 200 { if browser.*.page().*.found() == wanted { return true; } nap(); i++; } false }
+
+-- The title of each tab in its order, with the group before it
+bool tabs_are = fn(Browser* browser, c_strz right_ones) {
+    @destruct(browser);
+    let out := text_buf.init(256 as ulong);
+    for let i : 0..tabs.size() as int { @destruct(browser.*.tab(i)); out.push(group); out.push(if empty : "new" else web.*.title()); out.push(if i == current : "* " else " "); }
+    let right := out.view()::equals(right_ones);
+    if !right { io.printf("the tabs are % and not %\n", out.as_cstr(), right_ones); }
+    out.deinit();
+    right
+}
+bool is_awake = fn(Browser* browser, int i) { @destruct(browser.*.tab(i)); !asleep }
+
+bool groups_work = fn() {
+    let score := Score { 0, 0 }; let own := Browser.init(); let browser := &own;
+    browser.*.start_up(""); @destruct(browser); Settle();
+    score.check("what was closed doesn't come back", tabs_are(browser, "0new* "));
+    browser.*.go_to("http://127.0.0.1:8391/one"); _ = titled(browser, "One");
+    browser.*.open("http://127.0.0.1:8391/two"); _ = titled(browser, "Two"); browser.*.open_new(); Settle();
+    score.check("three tabs", tabs_are(browser, "0One 0Two 0new* "));
+
+    score.check("a group by the menu", RightTap("One") && Tap("New group with this tab")); Settle();
+    score.check("it asks for the name", editing && Type("Name of the group", "Work\n")); Settle();
+    score.check("and the group is there", !editing && Shows("Work") && tabs_are(browser, "1One 0Two 0new* "));
+    score.check("another tab goes to it", RightTap("New tab") && Tap("Move to Work")); Settle();
+    score.check("after the one that was there", tabs_are(browser, "1One 1new* 0Two "));
+    browser.*.pick(0); Settle(); score.check("and no page loads again", !browser.*.page().*.is_loading() && titled(browser, "One"));
+    browser.*.open_link("http://127.0.0.1:8391/two"); _ = titled(browser, "Two"); Settle();
+    score.check("a link stays in the group", tabs_are(browser, "1One 1new 1Two* 0Two "));
+    _ = window.save_picture("groups.png");
+
+    score.check("folded", Tap("Work")); Settle();
+    score.check("the tab that is seen is out of it", Shows("Work (3)") && !Shows("One") && tabs_are(browser, "1One 1new 1Two 0Two* "));
+    browser.*.next_tab(); score.check("Ctrl+Tab jumps over it", current == 3);
+    browser.*.new_group(3); edited->1.*.set("a\tb"); edited->2.* = RED; browser.*.edit_end(); browser.*.page().*.set_zoom(150); Settle();
+    score.check("two groups", tabs_are(browser, "1One 1new 1Two 2Two* "));
+    window.close(); linger();
+    let end := &score; @destruct(end);
+    io.printf("groups: % of % passed\n", all - wrong, all);
+    wrong == 0
+}
+-- The next time that it opens
+bool session_works = fn() {
+    let score := Score { 0, 0 }; let other := Browser.init(); let again := &other; again.*.start_up(""); @destruct(again); Settle();
+    score.check("the same tabs", tabs_are(again, "1One 1new 1Two 2Two* ") && groups.size() == 2 && Shows("Work (3)"));
+    let one := again.*.group_of(2); score.check("the name and the color", one->1.*.text()::equals("a b") && one->2.* == RED && !.(one->3.*) && again.*.is_folded(0));
+    score.check("the page loads", titled(again, "Two") && again.*.page().*.zoom() == 150);
+    score.check("and only it", is_awake(again, 3) && !is_awake(again, 0) && !is_awake(again, 2));
+    again.*.fold(1); Refresh(); Settle(); score.check("unfolded", Shows("One"));
+    again.*.pick(0); Settle(); score.check("another one loads when it is opened", titled(again, "One") && is_awake(again, 0) && !is_awake(again, 2));
+    again.*.ungroup(1); Settle(); score.check("ungrouped", groups.size() == 1 && tabs_are(again, "0One* 0new 0Two 2Two "));
+    again.*.put_in(0, 2); score.check("a tab goes to the end of a group", tabs_are(again, "0new 0Two 2Two 2One* "));
+    again.*.put_in(2, 0); score.check("and leaves after it", tabs_are(again, "0new 0Two 2One* 0Two "));
+    again.*.close(2); Settle(); score.check("an empty group goes away", groups.size() == 0 && tabs_are(again, "0new 0Two 0Two* "));
+    again.*.new_group(0); again.*.put_in(1, 1); again.*.put_in(2, 1); again.*.edit_end(); again.*.fold(1); Settle();
+    score.check("all of them folded", tabs_are(again, "1new 1Two 1Two 0new* "));
+    again.*.close_group(1); Settle(); score.check("a group closes", groups.size() == 0 && tabs_are(again, "0new* "));
+    window.close(); linger();
+    let end := &score; @destruct(end);
+    io.printf("session: % of % passed\n", all - wrong, all);
+    wrong == 0
+}
+
+-- Until the page has this title, that a script gave it
+bool says = fn(Browser* browser, c_strz script, c_strz right_one) { browser.*.page().*.question(script); titled(browser, right_one) }
+-- From one letter to another of the first paragraph
+void select_text = fn(Browser* browser, c_strz script) { browser.*.page().*.run(script); let i := 0; while i < 15 { nap(); i++; } }
+bool marked = fn(Browser* browser, ulong pages, c_strz right_one) {
+    @destruct(browser); let i := 0;
+    while i < 200 {
+        if marks.size() == pages {
+            if pages == 0 : return true;
+            let one := marks.at(pages - 1); let place := &one; @destruct(place);
+            if title.contains(right_one) { return true; }
+        }
+        nap(); i++;
+    }
+    false
+}
+
+bool parts_work = fn() {
+    let score := Score { 0, 0 }; let own := Browser.init(); let browser := &own;
+    { let none := ""::copy(); save_file("session.txt", none); none.deinit(); }
+    browser.*.start_up("http://127.0.0.1:8391/icon"); @destruct(browser); Settle();
+    _ = titled(browser, "Icon"); { let i := 0; while i < 200 && browser.*.page().*.icon()[0] == 0 { nap(); i++; } }
+    score.check("the icon of a page", browser.*.page().*.icon()::ends_with(".png"));
+    score.check("a tab is muted", Tap("volume")); Settle(); score.check("and it says so", browser.*.page().*.is_muted() && Shows("mute"));
+    { let i := 0; while i < 100 && .(browser.*.page()->16.* & 2) == 0 { nap(); i++; } score.check("and the page too", .(browser.*.page()->16.* & 2) != 0); }
+
+    -- ads
+    browser.*.go_to("http://127.0.0.1:8391/ads"); score.check("without a rule it comes", titled(browser, "Ads: it came"));
+    settings->11.*.set("/banner.js\n##.ad-box"); browser.*.use_rules(); browser.*.reload();
+    score.check("with a rule it doesn't", titled(browser, "Ads: no")); { let i := 0; while i < 50 && browser.*.page().*.blocked() == 0 { nap(); i++; } } score.check("and it is counted", browser.*.page().*.blocked() == 1);
+    score.check("and what stayed of it is hidden", says(browser, "document.title = 'box ' + document.querySelector('.ad-box').offsetHeight", "box 0"));
+    browser.*.toggle_ads(); score.check("a site can have them", titled(browser, "Ads: it came") && settings->10.*.text()::equals("127.0.0.1"));
+    browser.*.toggle_ads(); score.check("and not anymore", titled(browser, "Ads: no") && settings->10.*.is_empty());
+
+    -- the marker
+    browser.*.go_to("http://127.0.0.1:8391/one"); _ = titled(browser, "One");
+    select_text(browser, "{ const t = document.querySelector('p').firstChild; getSelection().setBaseAndExtent(t, 16, t, 20); }");
+    browser.*.use_marker(1); score.check("a mark", marked(browser, 1, "\"color\":\"green\",\"text\":\"word\",\"before\":\"Onea word, another \""));
+    browser.*.reload(); nap(); score.check("it is there when the page comes again", titled(browser, "One") && says(browser, "document.title = 'green ' + CSS.highlights.get('carla-green').size + ' ' + [...CSS.highlights.get('carla-green')][0].startOffset", "green 1 16"));
+    select_text(browser, "{ const t = document.querySelector('p').firstChild; getSelection().setBaseAndExtent(t, 18, t, 24); }");
+    browser.*.use_marker(2); score.check("another color takes its part", marked(browser, 1, "\"text\":\"wo\"") && marked(browser, 1, "\"color\":\"pink\",\"text\":\"rd and\""));
+    select_text(browser, "{ const t = document.querySelector('p').firstChild; getSelection().setBaseAndExtent(t, 19, t, 19); }");
+    browser.*.use_marker(4); score.check("the eraser takes the one of the click", marked(browser, 1, "\"after\":\"rd and a WORD two\"}]") && says(browser, "document.title = 'pink ' + CSS.highlights.get('carla-pink').size", "pink 0"));
+    browser.*.use_marker(0); browser.*.clean_page(); score.check("a clean page isn't kept", marked(browser, 0, ""));
+    browser.*.go_to("http://127.0.0.1:8391/late"); _ = titled(browser, "Late"); { let i := 0; while i < 30 { nap(); i++; } }
+    select_text(browser, "getSelection().selectAllChildren(document.querySelector('p'))"); browser.*.use_marker(3); _ = marked(browser, 1, "later"); browser.*.use_marker(0);
+    browser.*.reload(); nap(); _ = titled(browser, "Late"); { let i := 0; while i < 60 { nap(); i++; } }
+    score.check("a text that comes later is found", says(browser, "document.title = 'yellow ' + CSS.highlights.get('carla-yellow').size", "yellow 1"));
+    browser.*.page().*.run("window.carlaMarks === undefined ? document.title = 'hidden' : 0"); score.check("the page doesn't see it", titled(browser, "hidden"));
+
+    -- a file without a question
+    settings->7.* = false; settings->6.*.set(DataFolder("downloads")); browser.*.save_settings();
+    browser.*.page().*.run("location = '/file.bin'"); { let i := 0; while i < 200 && browser.*.page().*.saved()[0] == 0 { nap(); i++; } } score.check("a download", browser.*.page().*.saved()::equals("file.bin"));
+    -- in Windows, WebView2 asks the person before a second one that nobody touched
+    constexpr(runa: os == Linux) { browser.*.page().*.run("location = '/file.bin'"); { let i := 0; while i < 200 && !browser.*.page().*.saved()::equals("file (1).bin") { nap(); i++; } } score.check("it isn't put over another", browser.*.page().*.saved()::equals("file (1).bin")); }
+
+    -- how it looks
+    browser.*.page().*.run("window.kept = 7"); nap();
+    browser.*.new_group(0); edited->1.*.set("News"); browser.*.edit_end(); browser.*.open("http://127.0.0.1:8391/icon"); _ = titled(browser, "Icon"); browser.*.open("http://127.0.0.1:8391/two"); _ = titled(browser, "Two");
+    settings->3.* = 1; browser.*.save_settings(); Settle(); score.check("the tabs in the side", Shows("New tab") && Shows("News")); _ = window.save_picture("side.png");
+    settings->2.* = 1; browser.*.save_settings(); Settle(); _ = window.save_picture("glass-side.png");
+    browser.*.see_settings(); Refresh(); Settle(); score.check("the settings", Shows("Liquid glass") && Shows("Stop them")); _ = window.save_picture("glass-settings.png");
+    score.check("material by a tap", Tap("Material") && settings->2.* == 0); Settle(); _ = window.save_picture("settings.png");
+    score.check("another color", Type("#00796B", "#8e24aa\n") && settings->0.* == 0xFF8E24AA); Settle();
+    settings->2.* = 1; settings->3.* = 0; settings->1.* = 2; settings->5.* = 4; browser.*.save_settings(); Settle(); score.check("it says that the size comes later", Shows("Open again"));
+    browser.*.home(); Refresh(); Settle(); _ = window.save_picture("glass-dark.png");
+    choosing = true; Refresh(); Settle(); browser.*.pick(1); Refresh(); Settle(); _ = window.save_picture("glass-marker.png"); choosing = false;
+    browser.*.pick(0); Settle(); browser.*.page().*.run("document.title = 'kept ' + window.kept"); score.check("and no page loaded again", titled(browser, "kept 7"));
+    window.close(); linger();
+
+    let again := Settings.make(); again.*.read();
+    { @destruct(again); score.check("the settings stay", look == 1 && layout == 0 && mode == 2 && scale == 4 && accent == 0xFF8E24AA && !asks && folder.text()::ends_with("/downloads") && rules.text()::equals("/banner.js\n##.ad-box")); }
+    let other := Browser.init(); let next := &other; next.*.start_up(""); Settle();
+    { @destruct(next.*.tab(1)); score.check("the icon of a tab that sleeps", asleep && web.*.icon()::ends_with(".png")); } { @destruct(next.*.tab(0)); score.check("and its sound", web.*.is_muted()); }
+    next->11.*.close(); linger();
+    let end := &score; @destruct(end);
+    io.printf("parts: % of % passed\n", all - wrong, all);
+    wrong == 0
+}
+
+void rest_for = fn(int ms) { let i := 0; while i < ms / 20 { nap(); i++; } }
+-- Nobody asks the server for anything between two looks
+bool is_quiet = fn(Browser* browser) {
+    browser.*.go_to("http://127.0.0.1:8391/ticks"); rest_for(500); let first := browser.*.page().*.title()::copy();
+    rest_for(2200); browser.*.go_to("http://127.0.0.1:8391/ticks?again"); rest_for(500);
+    let same := first.contains("ticks") && browser.*.page().*.title()::equals(first.as_cstr()); if !same { io.printf("% and then %\n", first.as_cstr(), browser.*.page().*.title()); } first.deinit();
+    same
+}
+bool rest_works = fn() {
+    let score := Score { 0, 0 }; let own := Browser.init(); let browser := &own;
+    { let none := ""::copy(); save_file("session.txt", none); none.deinit(); }
+    browser.*.start_up("http://127.0.0.1:8391/one"); @destruct(browser); _ = titled(browser, "One"); SetWeb(.sleeps, "4,60");
+    browser.*.go_to("http://127.0.0.1:8391/beat"); _ = titled(browser, "Beat"); rest_for(300);
+    browser.*.page().*.run("window.kept = 5; document.title = 'now 5'"); score.check("a page with something of its own", titled(browser, "now 5"));
+    browser.*.open("http://127.0.0.1:8391/two"); _ = titled(browser, "Two"); score.check("it goes on at first", !is_quiet(browser)); rest_for(800);
+    let hidden := { Web* -> @destruct(browser.*.tab(0)); web };
+    rest_for(1500); score.check("then it stops, with a moon", hidden.*.resting() == 1 && Shows("moon") && is_quiet(browser));
+    browser.*.pick(0); Refresh(); rest_for(200); browser.*.page().*.run("document.title = 'kept ' + window.kept"); score.check("and it is as it was", titled(browser, "kept 5") && hidden.*.resting() == 0);
+    SetWeb(.sleeps, "1,3");
+    browser.*.pick(1); Refresh(); rest_for(4500); score.check("later its process ends", hidden.*.resting() == 2 && Shows("moon"));
+    browser.*.pick(0); Refresh(); score.check("and it loads again", titled(browser, "Beat") && hidden.*.resting() == 0 && hidden.*.can_back());
+    browser.*.page().*.run("document.querySelector('input').value = 'a letter'"); rest_for(200);
+    browser.*.pick(1); Refresh(); rest_for(4500); score.check("what was written isn't lost", hidden.*.resting() == 1);
+    browser.*.pick(0); Refresh(); rest_for(200); browser.*.page().*.run("document.title = document.querySelector('input').value"); score.check("and it is there", titled(browser, "a letter"));
+    browser.*.close(0); Refresh(); rest_for(400); score.check("a closed tab ends, and its memory is free", tabs.size() == 1 && gone.size() == 0 && is_quiet(browser));
+    for let i : 0..40 { browser.*.open(""); } Refresh(); rest_for(200); _ = window.save_picture("many.png"); browser.*.pick(0); Refresh(); rest_for(200); _ = window.save_picture("many-first.png");
+    for let i : 0..40 { browser.*.close(1); } Refresh(); rest_for(500); score.check("many tabs come and go", tabs.size() == 1 && gone.size() == 0);
+    window.close(); linger();
+    let end := &score; @destruct(end);
+    io.printf("rest: % of % passed\n", all - wrong, all);
+    wrong == 0
+}
 
 @_start
 int main = fn() {
@@ -61,6 +243,8 @@ int main = fn() {
     seeing = SEE_HISTORY; Refresh(); Settle(); score.check("the page of the history", Shows("History") && Shows("Two")); _ = window.save_picture("history.png");
     browser.*.close_this(); Settle(); score.check("a tab closes", tabs.size() == 1 && titled(browser, "Two"));
     browser.*.close_this(); Settle(); score.check("and the last one, with the window", ui_count() == 0);
+
+    score.check("groups of tabs", groups_work()); score.check("the tabs of the last time", session_works()); score.check("the sound, the ads, the marker and the settings", parts_work()); score.check("the tabs that nobody sees", rest_works());
 
     -- what stayed in the disk
     let other := Browser.init(); let again := &other;

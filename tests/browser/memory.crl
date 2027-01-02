@@ -1,0 +1,16 @@
+-- Many tabs that open and close, for who measures the memory: tests/browser_memory.py
+..@import("./../../example/browser/browser.crl");
+..@import("./../../include.h.crl");
+
+void wait = fn(int ms) { let time := .[int64; 2] { 0 as int64, 20000000 as int64 }; let i := 0; while i < ms / 20 { _ = syscall! 0x23(&time, 0); Settle(); i++; } }
+@_start
+int main = fn() {
+    let own := Browser.init(); let browser := &own; KeepWeb("test");
+    browser.*.start_up("http://127.0.0.1:8391/heavy"); SetWeb(.sleeps, "9,18"); wait(2000);
+    @for url in ("http://127.0.0.2:8391/heavy", "http://127.0.0.3:8391/heavy", "http://127.0.0.4:8391/heavy", "http://127.0.0.5:8391/heavy", "http://127.0.0.6:8391/heavy", "http://127.0.0.7:8391/heavy", "http://127.0.0.8:8391/heavy") { browser.*.open($url); wait(400); }
+    browser.*.open("http://127.0.0.9:8391/light"); wait(20000);
+    let i := 7; while i >= 0 { browser.*.close(i); Refresh(); wait(50); i -= 1; }
+    wait(4000);
+    EndApp();
+    0
+}

@@ -67,7 +67,7 @@ carla build -m example/calculator.crl && ./target/x86_64-linux/native-bin/bin
 | [`studio.crl`](example/studio.crl) | Modals, notices, a table and windows |
 | [`fonts.crl`](example/fonts.crl) | The fonts and the icons of Google |
 | [`chess/main.crl`](example/chess/main.crl) | Chess, for two or against the computer |
-| [`browser/main.crl`](example/browser/main.crl) | A web browser |
+| [`browser/main.crl`](example/browser/main.crl) | A web browser: groups of tabs, a side bar, a text marker, a blocker of ads, and tabs that rest |
 
 ### A calculator
 
@@ -97,7 +97,7 @@ git clone https://github.com/Carla-repos/site && cd site
 
 ```sh
 carla build -t x86_64-windows
-./local-packages/carla-ui/windows/pack.sh --name "My app"          # target/My app.zip
+./local-packages/carla-ui/windows/pack.sh --name "My app"          # target/My app.zip; with a `WebView`, also --web
 ```
 
 The `.zip` has the program and the Qt that it needs: who gets it opens the `.exe`, with nothing to install. Both commands also run in Linux, that needs MinGW-w64 to link (`mingw-w64-gcc` in Arch, `gcc-mingw-w64-x86-64` in Debian and Ubuntu). There is no `WebView` there: Qt WebEngine isn't made for MinGW.
@@ -326,9 +326,8 @@ A menu is `Tap("Menu")` and then `Tap("Copy")`. There are also `DoubleTap`, `Rig
 - **In Wayland**, `move`, `center` and `on_top` depend on the system, that may not do them.
 - **A `WebView` in the tests without a GPU** needs `QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu`, and the page is white in `save_picture`.
 - **macOS, and ARM64 in the desktop.** The bridge of Qt is for Linux and Windows on x86_64: there, use the web.
-- **A `WebView` in Windows.**
 - **A native Android**, with the widgets of the system: it is a page.
 
 ## How it is made
 
-`include.h.crl` has the tree, what is different between two trees, the layout, and the colors. `lib/ui.cpp` is the bridge: the windows of Qt, the controls, the painting and the size of a text. `windows/build.sh` makes the one of Windows from the same file. `lib/web.cpp` is the one of the web pages. `lib/web/ui.js` and `ui.css` have the same functions as `ui.cpp`, with elements of HTML.
+`include.h.crl` has the tree, what is different between two trees, the layout, and the colors. `lib/ui.cpp` is the bridge: the windows of Qt, the controls, the painting and the size of a text. `windows/build.sh` makes the one of Windows from the same file. `lib/web.cpp` is the one of the web pages in Linux, `lib/web_windows.cpp` in Windows, and `lib/web.hpp` and `lib/ads.hpp` are for both. `lib/web/ui.js` and `ui.css` have the same functions as `ui.cpp`, with elements of HTML.

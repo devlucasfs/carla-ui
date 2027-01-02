@@ -57,7 +57,7 @@ using IconName = enum {
     back, forward, up, down, left, right, open, shut, reload, close, add, remove, check, home, search, star, star_full, menu, more, lock, warning, info, download, upload, trash,
     edit, clock, person, folder, file, copy, play, pause, sun, settings, globe, bell, mail, heart, calendar, filter, sort, link, image, eye, eye_off, send, save, undo, redo,
     maximize, minimize, restore, moon, list, grid, chart, cloud, error, success, pin, tag, bookmark, flag, phone, camera, key, unlock, cart, gift, users, logout, login, code,
-    terminal, drag, chat, map, bolt, stop, next, previous, volume, zoom_in, zoom_out, _10k = 0xe951, _10mp = 0xe952, _11mp = 0xe953, _123 = 0xeb8d, _12mp = 0xe954,
+    terminal, drag, chat, map, bolt, stop, next, previous, volume, zoom_in, zoom_out, mute, marker, guard, _10k = 0xe951, _10mp = 0xe952, _11mp = 0xe953, _123 = 0xeb8d, _12mp = 0xe954,
     _13mp = 0xe955, _14mp = 0xe956, _15mp = 0xe957, _16mp = 0xe958, _17mp = 0xe959, _18_up_rating = 0xf8fd, _18mp = 0xe95a, _19mp = 0xe95b, _1k = 0xe95c, _1k_plus = 0xe95d,
     _1x_mobiledata = 0xefcd, _1x_mobiledata_badge = 0xf7f1, _20mp = 0xe95e, _21mp = 0xe95f, _22mp = 0xe960, _23mp = 0xe961, _24fps_select = 0xf3f2, _24mp = 0xe962, _2d = 0xef37,
     _2d_2 = 0xfff0e, _2k = 0xe963, _2k_plus = 0xe964, _2mp = 0xe965, _30fps = 0xefce, _30fps_select = 0xefcf, _360 = 0xe577, _3d = 0xed38, _3d_2 = 0xfff0f, _3d_rotation = 0xe84d,
@@ -763,7 +763,11 @@ extern int  ui_icon = fn(generic_ptr one, c_strz name, int color);
 extern void ui_chart = fn(generic_ptr one, int* values, int count, int bars);
 extern void ui_web = fn(generic_ptr one, int what, int number, c_strz text);
 extern void ui_web_name = fn(c_strz name);
+extern void ui_web_set = fn(int what, c_strz text);
 extern int  ui_has_web = fn();
+extern void ui_scale = fn(int part);
+extern void ui_restart = fn();
+extern c_strz ui_open_folder = fn(c_strz title, c_strz from);
 extern void ui_end = fn();
 extern c_strz ui_data_folder = fn(c_strz name);
 extern void ui_open_out = fn(c_strz url);
@@ -1098,7 +1102,7 @@ extend IconName {
             |success, "success"|, |pin, "pin"|, |tag, "tag"|, |bookmark, "bookmark"|, |flag, "flag"|, |phone, "phone"|, |camera, "camera"|, |key, "key"|,
             |unlock, "unlock"|, |cart, "cart"|, |gift, "gift"|, |users, "users"|, |logout, "logout"|, |login, "login"|, |code, "code"|, |terminal, "terminal"|,
             |drag, "drag"|, |chat, "chat"|, |map, "map"|, |bolt, "bolt"|, |stop, "stop"|, |next, "next"|, |previous, "previous"|, |volume, "volume"|,
-            |zoom_in, "zoom_in"|, |zoom_out, "zoom_out"|
+            |zoom_in, "zoom_in"|, |zoom_out, "zoom_out"|, |mute, "mute"|, |marker, "marker"|, |guard, "guard"|
         ) { if me == IconName.$name { return $text; } }
         ""
     }
@@ -2035,14 +2039,21 @@ using Web = |
     int      `id:"asked"`,                          -- what waits for the next build, or -1
     int      `id:"number"`,
     text_buf `id:"argument"`,
-    text_buf `id:"saved"`                           -- the name of the last download that ended
+    text_buf `id:"saved"`,                          -- the name of the last download that ended
+    text_buf `id:"icon"`,                           -- the file with the picture of the page, for an `Image`
+    int      `id:"sound"`,                          -- 1 there is some, 2 it is off
+    bool     `id:"quiet"`,
+    bool     `id:"quieted"`,
+    text_buf `id:"answer"`,                         -- what a `question` gave, until `heard`
+    int      `id:"blocked"`,                        -- how many ads and trackers of this page didn't come
+    int      `id:"rests"`                           -- 1 it is stopped, 2 it has no process: it loads again when it is seen
 |;
 extend Web {
     Web init = fn() {
         return text_buf.init(256 as ulong), text_buf.init(256 as ulong), 0, false, false, false, text_buf.init(256 as ulong), 0, false, 100, 100, -1, 0,
-            text_buf.init(256 as ulong), text_buf.init(64 as ulong);
+            text_buf.init(256 as ulong), text_buf.init(64 as ulong), text_buf.init(128 as ulong), 0, false, false, text_buf.init(64 as ulong), 0, 0;
     }
-    void deinit = fn(self) { @for i in (0, 1, 6, 13, 14) { self->$i.*.deinit(); } }
+    void deinit = fn(self) { @for i in (0, 1, 6, 13, 14, 15, 19) { self->$i.*.deinit(); } }
 
     c_strz url   = fn(self) { self->0.*.as_cstr() }
     c_strz title = fn(self) { self->1.*.as_cstr() }
@@ -2066,6 +2077,17 @@ extend Web {
     void run = fn(self, c_strz script) { self.*.ask(8, 0, script); }                -- JavaScript
     void set_zoom = fn(self, int part) { self->9.* = ui_within(part, 25, 500); ui_schedule(); }
 
+    c_strz icon = fn(self) { self->15.*.as_cstr() }
+    bool is_audible = fn(self) { .(self->16.* & 1) != 0 }
+    bool is_muted = fn(self) { self->17.* }
+    void mute = fn(self, bool on) { self->17.* = on; ui_schedule(); }
+    int blocked = fn(self) { self->20.* }
+    int resting = fn(self) { self->21.* }
+    -- JavaScript that the page doesn't see. The text that it gives comes later in `answer`, and stays there until `heard`
+    void question = fn(self, c_strz script) { self.*.ask(10, 0, script); }
+    c_strz answer = fn(self) { self->19.*.as_cstr() }
+    void heard = fn(self) { self->19.*.clear(); }
+
     void hear = fn(self, int what, int number, c_strz text) {
         if what == 0 { self->0.*.clear(); self->0.*.push(text); }
         if what == 1 { self->1.*.clear(); self->1.*.push(text); }
@@ -2076,6 +2098,11 @@ extend Web {
         if what == 7 { self->7.* = number; }
         if what == 8 { self->8.* = number != 0; }
         if what == 9 { self->14.*.clear(); self->14.*.push(text); if number != 0 { Notice("The file was saved"); } else { Notice("The file didn't come"); } }
+        if what == 10 { self->15.*.clear(); self->15.*.push(text); }
+        if what == 11 { self->16.* = number; }
+        if what == 12 { self->19.*.clear(); self->19.*.push(text); }
+        if what == 13 { self->20.* = number; }
+        if what == 14 { self->21.* = number; }
     }
 }
 -- With `on_open(::App.open, self)`, a link to another window calls `fn(self, c_strz url)`; without it, it opens here.
@@ -2083,10 +2110,23 @@ extend Web {
 Widget* WebView = fn(Web* web) { let one := ui_new(K_WEB); W_TARGET(one) = web as generic_ptr; W_WIDTH(one) = ALL; W_HEIGHT(one) = ALL; one }
 -- Before the first WebView: the cookies and the rest stay in ~/.local/share/<the program>/QtWebEngine/<name>. Without it, nothing is kept.
 void KeepWeb = fn(c_strz name) { let _m := ui_mine(); ui_web_name(name); }
+-- For all the pages, before or after the first one:
+-- `downloads` is a folder, and with `asks` "0" a file goes there without a question; `ads` "1" stops ads and trackers, except in the
+-- sites of `allowed` ("a.com,b.com"). `rules` are some more, as the ones of EasyList, and `lists` are addresses of files of them, one in
+-- each line, that are kept and come again each four days. `start` is JavaScript for each page that opens, and `picked` for each time
+-- that the mouse goes up in one: as a `question`, the page doesn't see them, and what `picked` gives is an `answer`.
+-- `sleeps` is "120,300": after 120 seconds without being seen a page stops, and after 300 its process ends. 0 is never.
+using WebOption = enum { downloads, asks, ads, lists, allowed, rules, start, picked, sleeps };
+void SetWeb = fn(WebOption what, c_strz text) { ui_web_set(what as int, text); }
 bool HasWeb = fn() { let _m := ui_mine(); ui_has_web() != 0 }
 
 -- A folder for what your app keeps, that is made if it isn't there. Valid until the next text that Qt gives.
-c_strz DataFolder = fn(c_strz name) { let _m := ui_mine(); ui_data_folder(name) }
+c_strz DataFolder = fn(c_strz name) { ui_data_folder(name) }
+-- The size of everything, in a hundred: 125 is bigger. It has to be the first thing of an app, before its theme and its windows;
+-- for another one later, keep the number and call `Restart`
+void Scale = fn(int part) { ui_scale(part); }
+-- The windows close, and the program opens again. It is for an app of `RunApp` or `RunWindows`
+void Restart = fn() { let _m := ui_mine(); ui_restart(); }
 -- In the browser, or in the program of the file
 void OpenOut = fn(c_strz url) { ui_open_out(url); }
 
@@ -2224,6 +2264,10 @@ extend Widget* {
     Widget* gradient = fn(self, Color from, Color to) { let one := self.*; one.gradient(Paint(from), Paint(to), false) }
     -- A light behind it, that comes from a side or from a corner: `glow(Alpha(PURPLE, 40), .top_right)`
     Widget* glow = fn(self, int color, Anchor from) { let one := ui_as_box(self.*); W_FADE(one) = color; W_SHAPE(one) = 10 + from as int; one }
+    -- A piece of glass, as the ones of Apple: the color has to let what is behind be seen, as `Alpha(Surface(), 120)`. It is for a
+    -- window with something behind: `lights` puts some around a color
+    Widget* glass  = fn(self, int color) { let one := ui_as_box(self.*); W_FILL(one) = color; W_FADE(one) = Primary(); W_SHAPE(one) = 20; one }
+    Widget* lights = fn(self, int color) { let one := ui_as_box(self.*); W_FILL(one) = Surface(); W_FADE(one) = color; W_SHAPE(one) = 21; one }
     Widget* radius = fn(self, int size) { if W_KIND(self.*) == K_IMAGE { let own := self.*; W_RADIUS(own) = size; return own; } let one := ui_as_box(self.*); W_RADIUS(one) = size; one }
     Widget* border = fn(self, int color, int line) { let one := ui_as_box(self.*); W_BORDER(one) = color; W_LINE(one) = line; one }
     Widget* border = fn(self, Color name, int line) { let one := self.*; one.border(Paint(name), line) }
@@ -2366,6 +2410,7 @@ void ui_update = fn(Window* window, Widget* old, Widget* new, generic_ptr parent
         if kind == K_WEB {
             let web := W_TARGET(new) as Web*;
             if web->11.* >= 0 { let what := web->11.*; web->11.* = -1; ui_web(one, what, web->12.*, web->13.*.as_cstr()); }
+            if web->17.* != web->18.* { web->18.* = web->17.*; ui_web(one, 11, web->17.* as int, ""); }
             if web->9.* != web->10.* { web->10.* = web->9.*; ui_web(one, 5, web->9.*, ""); }
         }
         if kind == K_MENU { _ = ui_options(one, W_HINT(new)); }
@@ -2901,6 +2946,7 @@ void After = fn(int ms, fn_ref call, generic_ptr who) { let _m := ui_mine(); ui_
 void Message = fn(c_strz title, c_strz text) { ui_message(title, text); }
 bool Ask = fn(c_strz title, c_strz text) { ui_ask(title, text) != 0 }
 c_strz PickFile = fn(c_strz title, c_strz filter) { ui_open_file(title, filter) }
+c_strz PickFolder = fn(c_strz title, c_strz from) { ui_open_folder(title, from) }
 c_strz PickSave = fn(c_strz title, c_strz filter) { ui_save_file(title, filter) }
 -- A line in the bottom of the window for 3 seconds
 void Notice = fn(c_strz text) { let _m := ui_mine(); ui_notice(text); }

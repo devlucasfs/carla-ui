@@ -108,7 +108,8 @@ const char* const ICONS[][2] = {
     { "bolt", "M 13.5 3 L 5.5 13.5 L 11.5 13.5 L 10.5 21 L 18.5 10.5 L 12.5 10.5 L 13.5 3" }, { "stop", "F M 6 6 L 18 6 L 18 18 L 6 18 L 6 6" },
     { "next", "F M 5.5 5 L 15 12 L 5.5 19 L 5.5 5 M 17 5 L 18.5 5 L 18.5 19 L 17 19 L 17 5" }, { "previous", "F M 18.5 5 L 9 12 L 18.5 19 L 18.5 5 M 7 5 L 5.5 5 L 5.5 19 L 7 19 L 7 5" },
     { "volume", "M 4 9.5 L 8 9.5 L 13 5 L 13 19 L 8 14.5 L 4 14.5 L 4 9.5 M 16 9 A 13.5 12 4 48 -96 M 18.6 6.6 A 13.5 12 7.4 46 -92" }, { "zoom_in", "O 10.5 10.5 6 M 15 15 L 20 20 M 8 10.5 L 13 10.5 M 10.5 8 L 10.5 13" },
-    { "zoom_out", "O 10.5 10.5 6 M 15 15 L 20 20 M 8 10.5 L 13 10.5" },
+    { "zoom_out", "O 10.5 10.5 6 M 15 15 L 20 20 M 8 10.5 L 13 10.5" }, { "mute", "M 4 9.5 L 8 9.5 L 13 5 L 13 19 L 8 14.5 L 4 14.5 L 4 9.5 M 16 9.5 L 21 14.5 M 21 9.5 L 16 14.5" },
+    { "marker", "M 14.5 3.5 L 20.5 9.5 L 12.5 17 L 7.5 17 L 7 11.5 L 14.5 3.5 M 7 11.5 L 12.5 17 M 7.5 17 L 5 19.5 M 3.5 21 L 20.5 21" }, { "guard", "M 12 3 L 20 6 L 19.5 12.5 L 16.5 17.5 L 12 21 L 7.5 17.5 L 4.5 12.5 L 4 6 L 12 3" },
 };
 
 // The one of Google that is the same as one of these, when it has another name
@@ -123,7 +124,8 @@ const char* const GOOGLE[][2] = {
     { "chart", "bar_chart" }, { "error", "cancel" }, { "success", "check_circle" }, { "pin", "location_on" },
     { "tag", "sell" }, { "phone", "smartphone" }, { "camera", "photo_camera" }, { "unlock", "lock_open" },
     { "cart", "shopping_cart" }, { "gift", "redeem" }, { "users", "group" }, { "drag", "drag_indicator" },
-    { "next", "skip_next" }, { "previous", "skip_previous" }, { "volume", "volume_up" }
+    { "next", "skip_next" }, { "previous", "skip_previous" }, { "volume", "volume_up" },
+    { "mute", "volume_off" }, { "marker", "ink_highlighter" }, { "guard", "shield" }
 };
 
 QHash<const QObject*, Bound*> ours;         // our own widgets
@@ -449,8 +451,10 @@ struct Box : QWidget, Bound {
         if (!shadow) return;
         const int m = shadow->margin();
         shadow->setGeometry(geometry().adjusted(-m, -m, m, m));
-        shadow->show();
+        shadow->setVisible(!isHidden());
     }
+    void showEvent(QShowEvent*) override { follow(); }
+    void hideEvent(QHideEvent*) override { if (shadow && isHidden()) shadow->hide(); }
     void moveEvent(QMoveEvent*) override { follow(); }
     void resizeEvent(QResizeEvent*) override { follow(); }
     void set_taps(bool on) {
@@ -466,7 +470,8 @@ struct Box : QWidget, Bound {
         const double round = qMin<double>(radius, qMin(width(), height()) / 2.0);
         p.setPen(line ? QPen(border, line) : QPen(Qt::NoPen));
         p.setBrush(fill.isValid() ? QBrush(fill) : QBrush(Qt::NoBrush));
-        if (fade.isValid() && light >= 10) {
+        if (fade.isValid() && light >= 20) { if (light == 20) paint_glass(p, round); else paint_lights(p); if (light > 20) return; }
+        else if (fade.isValid() && light >= 10) {
             // the numbers of `Anchor`: center, top, bottom, left, right, and the corners
             const int from = int(light) - 10;
             const double x = from == 3 || from == 5 || from == 7 ? 0 : from == 4 || from == 6 || from == 8 ? width() : width() / 2.0, y = from == 1 || from == 5 || from == 6 ? 0 : from == 2 || from == 7 || from == 8 ? height() : height() / 2.0;
@@ -476,12 +481,42 @@ struct Box : QWidget, Bound {
             glow.setColorAt(0, fade); glow.setColorAt(1, end); p.setPen(Qt::NoPen); p.setBrush(glow);
         }
         else if (fade.isValid()) { QLinearGradient both(0, 0, downwards ? 0 : width(), downwards ? height() : 0); both.setColorAt(0, fill); both.setColorAt(1, fade); p.setBrush(both); }
-        p.drawRoundedRect(area, round, round);
+        if (light < 20 || !fade.isValid()) p.drawRoundedRect(area, round, round);
         if (taps && (over || down)) {
             QColor veil = theme.ink; veil.setAlpha(down ? 34 : 16);
             p.setPen(Qt::NoPen); p.setBrush(veil); p.drawRoundedRect(area, round, round);
         }
         if (ring) { p.setPen(QPen(theme.primary, 2)); p.setBrush(Qt::NoBrush); p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), round, round); }
+    }
+    // A piece of glass: what is behind is seen through it, the light comes from the top left and leaves by the other corner
+    void paint_glass(QPainter& p, double round) {
+        const bool dark = theme.surface.lightness() < 128;
+        const QRectF all = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
+        const auto white = [](double part) { return QColor::fromRgbF(1, 1, 1, float(part)); };
+        p.setPen(Qt::NoPen); p.setBrush(fill); p.drawRoundedRect(all, round, round);
+        QLinearGradient shine(0, 0, 0, height());
+        shine.setColorAt(0, white(dark ? .16 : .55)); shine.setColorAt(qMin(.5, 26.0 / qMax(1, height())), white(dark ? .04 : .12)); shine.setColorAt(.8, white(0)); shine.setColorAt(1, white(dark ? .07 : .28));
+        p.setBrush(shine); p.drawRoundedRect(all, round, round);
+        p.setBrush(Qt::NoBrush);
+        // the border bends the color of what is behind
+        QColor bend = fade; bend.setAlphaF(dark ? .22f : .16f);
+        p.setPen(QPen(bend, 3)); p.drawRoundedRect(all.adjusted(1.5, 1.5, -1.5, -1.5), qMax(0.0, round - 1.5), qMax(0.0, round - 1.5));
+        QLinearGradient rim(0, 0, width(), height());
+        rim.setColorAt(0, white(dark ? .6 : .95)); rim.setColorAt(.35, white(dark ? .12 : .45)); rim.setColorAt(.65, white(dark ? .08 : .35)); rim.setColorAt(1, white(dark ? .4 : .9));
+        p.setPen(QPen(QBrush(rim), 1.2)); p.drawRoundedRect(all, round, round);
+    }
+    // What a glass is over: some lights around the color
+    void paint_lights(QPainter& p) {
+        const bool dark = theme.surface.lightness() < 128;
+        p.fillRect(rect(), fill);
+        const double far = qMax(width(), height());
+        const struct { double x, y, size; int turn; } lights[] = { { 0, 0, .75, 0 }, { 1, .05, .6, 45 }, { .95, 1, .7, -45 }, { .1, 1, .55, 90 } };
+        for (const auto& one : lights) {
+            QColor color = QColor::fromHsv((qMax(0, fade.hsvHue()) + one.turn + 360) % 360, qBound(fade.hsvSaturation() ? 90 : 0, fade.hsvSaturation(), 190), dark ? 170 : 250);
+            QRadialGradient light(QPointF(one.x * width(), one.y * height()), one.size * far);
+            color.setAlpha(dark ? 120 : 130); light.setColorAt(0, color); color.setAlpha(0); light.setColorAt(1, color);
+            p.fillRect(rect(), light);
+        }
     }
     void enterEvent(QEnterEvent*) override { over = true; if (taps) update(); if (hears & 2) send(HOVER, 1); }
     void leaveEvent(QEvent*) override { over = false; if (taps) update(); if (hears & 2) send(HOVER, 0); }
@@ -724,7 +759,9 @@ struct Web : QWidget, Bound {
     static inline QWidget* (*make)(QWidget*, void*, Say) = nullptr;
     static inline void (*act)(QWidget*, Int, Int, const char*) = nullptr;
     static inline void (*end)() = nullptr;
+    static inline void (*set)(Int, const char*) = nullptr;
     static inline QByteArray name;
+    static inline QMap<Int, QByteArray> wanted;         // what was asked before there was a page
     QWidget* view = nullptr;
     static bool load() {
         static bool tried = false;
@@ -732,7 +769,7 @@ struct Web : QWidget, Bound {
         tried = true;
         QLibrary library("carla-ui-web");
         if (!library.load()) {
-#ifndef _WIN32                          // the Qt of MinGW has no WebEngine
+#ifndef _WIN32
             // next to this one
             Dl_info here;
             if (dladdr(reinterpret_cast<void*>(&load), &here)) { library.setFileName(QFileInfo(here.dli_fname).absolutePath() + "/libcarla-ui-web.so"); library.load(); }
@@ -742,12 +779,14 @@ struct Web : QWidget, Bound {
         act = reinterpret_cast<void (*)(QWidget*, Int, Int, const char*)>(library.resolve("carla_web_do"));
         end = reinterpret_cast<void (*)()>(library.resolve("carla_web_end"));
         make = reinterpret_cast<QWidget* (*)(QWidget*, void*, Say)>(library.resolve("carla_web_make"));
+        set = reinterpret_cast<void (*)(Int, const char*)>(library.resolve("carla_web_set"));
+        if (make && set) for (auto one = wanted.cbegin(); one != wanted.cend(); ++one) set(one.key(), one.value().constData());
         if (make) start(name.constData()); else qWarning("no web: %s", qPrintable(library.errorString()));
         return make;
     }
     explicit Web(QWidget* parent) : QWidget(parent) {
         if (load()) view = make(this, this, [](void* host, Int what, Int number, const char* text) { static_cast<Web*>(host)->tell(what, number, text); });
-        else view = new QLabel("This app has no web: it needs Qt WebEngine, that is only in Linux, and libcarla-ui-web.so.", this);
+        else view = new QLabel("This app has no web: it needs libcarla-ui-web.so and Qt WebEngine in Linux, or carla-ui-web.dll in Windows.", this);
         setFocusProxy(view);
     }
     void tell(Int what, Int number, const char* text) { if (node) dispatch(CHANGE, node, number * 16 + what, text, nullptr); }
@@ -1029,6 +1068,13 @@ struct Scroll : QScrollArea, Bound {
         viewport()->setAutoFillBackground(false);
         inside->setAutoFillBackground(false);
     }
+    // One that only goes to the sides also goes with a wheel that only goes up and down
+    void wheelEvent(QWheelEvent* event) override {
+        auto* bar = horizontalScrollBar();
+        if (horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOff || bar->maximum() == 0) { QScrollArea::wheelEvent(event); return; }
+        const QPoint by = event->pixelDelta().isNull() ? event->angleDelta() / 2 : event->pixelDelta();
+        bar->setValue(bar->value() - (by.x() ? by.x() : by.y())); event->accept();
+    }
 };
 
 // It only has the items that are seen: the tree is made again
@@ -1176,6 +1222,19 @@ void ui_end();
 void* ui_context() { return context; }
 void ui_set_context(void* mine) { context = mine; }
 
+static double scaled = 1;
+static QByteArray scale_before;
+static bool starts_again = false;
+// In a hundred, of everything. Qt only looks at it when it starts, so it has to come before any other function
+void ui_scale(Int part) {
+    if (qApp || part < 25 || part > 400) return;
+    const double own = qEnvironmentVariable("QT_SCALE_FACTOR").toDouble();
+    scaled = part / 100.0; scale_before = qgetenv("QT_SCALE_FACTOR");
+    qputenv("QT_SCALE_FACTOR", QByteArray::number((own > 0 ? own : 1) * scaled));
+}
+// The windows close, and the program opens again
+void ui_restart() { starts_again = true; QApplication::quit(); }
+
 void ui_start(Dispatch to) {
     static int count = 1;
     static char name[] = "carla", *list[] = { name, nullptr };
@@ -1183,6 +1242,7 @@ void ui_start(Dispatch to) {
     QApplication::setStyle("Fusion");
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);     // for the web, that comes later
     new QApplication(count, list);
+    qApp->setProperty("carla_scale", scaled);           // a page of the web has its own zoom
     fonts = new Fonts;
     fonts->setParent(qApp);
     fonts->set_app();       // it remembers the one of the system
@@ -1204,7 +1264,12 @@ void ui_end() { settle(); if (Web::end) { Web::end(); settle(); } }
 void ui_wake() { QMetaObject::invokeMethod(qApp, [] { schedule(); }, Qt::QueuedConnection); }
 #endif
 Int ui_wake_file() { return wake; }
-void ui_run() { QApplication::exec(); ui_end(); }
+void ui_run() {
+    QApplication::exec(); ui_end();
+    if (!starts_again) return;
+    if (scale_before.isEmpty()) qunsetenv("QT_SCALE_FACTOR"); else qputenv("QT_SCALE_FACTOR", scale_before);
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+}
 void ui_quit() { QApplication::quit(); }
 void ui_schedule() { schedule(); }
 void* ui_call(void* (*build)(void*), void* self) { return build(self); }
@@ -1461,6 +1526,7 @@ void ui_chart(void* one, const Int* values, Int count, Int bars) {
 }
 void ui_web(void* one, Int what, Int number, const char* text) { if (auto* web = as<Web>(one); web && Web::act) Web::act(web->view, what, number, text); }
 void ui_web_name(const char* name) { Web::name = name; }
+void ui_web_set(Int what, const char* text) { Web::wanted[what] = text; if (Web::set) Web::set(what, text); }
 Int ui_has_web() { return Web::load(); }
 const char* ui_data_folder(const char* name) {
     const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/" + words(name);
@@ -1479,6 +1545,7 @@ void ui_focus(void* one) { take_focus(widget(one)); }
 void ui_reveal(void* one) {
     QWidget* wanted = widget(one);
     for (QWidget* up = wanted->parentWidget(); up; up = up->parentWidget()) if (auto* scroll = dynamic_cast<Scroll*>(bound_of(up))) {
+        if (scroll->horizontalScrollBarPolicy() != Qt::ScrollBarAlwaysOff) { scroll->ensureWidgetVisible(wanted, 40, 0); return; }
         QScrollBar* bar = scroll->verticalScrollBar();
         auto* move = new QPropertyAnimation(bar, "value", bar);
         move->setDuration(450); move->setEasingCurve(QEasingCurve::OutCubic);
@@ -1658,6 +1725,7 @@ Int ui_ask(const char* title, const char* text) {
     box.setTextFormat(Qt::PlainText); return box.exec() == QMessageBox::Yes;
 }
 const char* ui_open_file(const char* title, const char* filter) { return lend(QFileDialog::getOpenFileName(QApplication::activeWindow(), words(title), {}, words(filter))); }
+const char* ui_open_folder(const char* title, const char* from) { return lend(QFileDialog::getExistingDirectory(QApplication::activeWindow(), words(title), words(from))); }
 const char* ui_save_file(const char* title, const char* filter) { return lend(QFileDialog::getSaveFileName(QApplication::activeWindow(), words(title), {}, words(filter))); }
 const char* ui_clipboard() { return lend(QGuiApplication::clipboard()->text()); }
 void ui_set_clipboard(const char* text) { QGuiApplication::clipboard()->setText(words(text)); }

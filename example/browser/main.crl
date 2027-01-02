@@ -4,10 +4,11 @@
 
 @_start
 int main = fn() {
-    Theme(TEAL, SYSTEM);
+    Scale(saved_scale());
     KeepWeb("carla-browser");
     let browser := Browser.init();
     browser.start_up("");
+    browser.go_online();
     RunWindows();
     0
 }
